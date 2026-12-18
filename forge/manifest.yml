@@ -16,6 +16,18 @@ modules:
         - get-incident-context
         - get-idsr-guidance
         - draft-situation-report
+    - key: lab-qa-analyst
+      name: Lab QA analyst
+      description: Helps a lab team track turnaround and pre-read agreement in Tabibu Lab. Reads work items and saves monthly QA reviews as Confluence drafts for a person to review and publish.
+      prompt: resource:prompts;lab-qa-analyst.txt
+      conversationStarters:
+        - Which cases will miss turnaround?
+        - How did the pre-read agree this month?
+        - Draft the monthly QA review
+      actions:
+        - list-turnaround-risk
+        - summarise-agreement
+        - draft-qa-review
   action:
     - key: get-incident-context
       name: Get outbreak response context
@@ -65,6 +77,54 @@ modules:
           type: string
           required: false
           description: The space to save the draft in. Defaults to TABIBU.
+    - key: list-turnaround-risk
+      name: List turnaround risk
+      function: rovo-tat-risk
+      actionVerb: GET
+      description: Lists open Tabibu Lab cases whose due date is within the given number of days, soonest due first, each with its turnaround risk. Case references are never returned.
+      inputs:
+        withinDays:
+          title: Within days
+          type: number
+          required: false
+          description: Optional; a whole number from 0 to 14. Defaults to 2.
+    - key: summarise-agreement
+      name: Summarise pre-read agreement
+      function: rovo-agreement
+      actionVerb: GET
+      description: Counts a month's compared lab cases by whether the signed result agreed with the pre-read, gives the agreement rate and counts disagreements by pre-read confidence band, and lists that month's QA items.
+      inputs:
+        month:
+          title: Month
+          type: string
+          required: false
+          description: Optional; the month as YYYY-MM. Defaults to the current month.
+    - key: draft-qa-review
+      name: Save a QA review draft
+      function: rovo-draft-qa
+      actionVerb: CREATE
+      description: Saves a monthly QA review as an unpublished Confluence draft labelled as Rovo-drafted. Never publishes.
+      inputs:
+        month:
+          title: Month
+          type: string
+          required: true
+          description: The month the review covers, as YYYY-MM.
+        title:
+          title: Title
+          type: string
+          required: true
+          description: The review title.
+        content:
+          title: Review text
+          type: string
+          required: true
+          description: The review in plain text, with blank lines between paragraphs, "- " bullets and "## " headings.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: The space to save the draft in. Defaults to TABIBU.
   jira:adminPage:
     - key: tabibu-admin
       resource: admin
@@ -100,6 +160,12 @@ modules:
       handler: index.rovoGetIdsrGuidance
     - key: rovo-draft-report
       handler: index.rovoDraftSituationReport
+    - key: rovo-tat-risk
+      handler: index.rovoListTurnaroundRisk
+    - key: rovo-agreement
+      handler: index.rovoSummariseAgreement
+    - key: rovo-draft-qa
+      handler: index.rovoDraftQaReview
 resources:
   - key: admin
     path: src/frontend/admin.tsx

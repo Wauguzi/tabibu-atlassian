@@ -55,7 +55,8 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   update, never its reference. It looks stage labels up by own key only, since an issue property
   can be edited by anyone with edit rights.
   It ends with "Open this case in the Tabibu app." as text, not a link: the web build is not part
-  of this entry, so a link would land on a page that does not work.
+  of this entry, so a link would land on a page that does not work. Each stage is one line,
+  "label: date", because two UI Kit texts side by side render as separate paragraphs.
 
 ### 1.3 The Outbreak coordinator (Rovo)
 
@@ -78,6 +79,21 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   never stated and reworded checklist steps; the prompt now requires counts with their own labels,
   checklist wording, and "None yet" when no step is done.
 
+### 1.4 The Lab QA analyst (Rovo)
+
+- **Three actions, `asUser`, on the lab space only.** `list-turnaround-risk` lists open lab items
+  due within 0 to 14 days by test, status and due date, never the case reference;
+  `summarise-agreement` counts a month's compared cases, the agreement rate and the
+  disagreements by pre-read confidence band; `draft-qa-review` saves the monthly review.
+- **One save path for every draft.** The coordinator's page save moved into `saveDraftPage`, so
+  both agents share the draft status, title prefix, banner, escaping and labels.
+- **Demo comes from Jira.** The review is marked demo when any lab item that month carries
+  `tabibu-demo`, counted in code; the agent's payload cannot turn it off.
+- **Counts walk every page.** Jira's search no longer returns a total, so a count that trusted
+  one page would stop silently at 100; each count follows the page token to the end.
+- **Agreement is not a performance measure.** The prompt says so, and never ranks or names a
+  person.
+
 ## 2. Business justification
 
 The Codegeist entry is Tabibu in Atlassian:
@@ -87,9 +103,10 @@ while nothing clinical leaves Firebase.
 ## 3. Scope
 
 **In scope:** the serializer, signed publishing, the remote endpoint and pairing (§1.1); the Forge
-app's admin page, mirror, demo county and issue panel (§1.2); the Outbreak coordinator (§1.3).
+app's admin page, mirror, demo county and issue panel (§1.2); the Outbreak coordinator (§1.3);
+the Lab QA analyst (§1.4).
 
-**Explicitly out of scope, for now:** the Lab QA analyst and Patient services triage agents,
+**Explicitly out of scope, for now:** the Patient services triage agent,
 Forge triggers that write checklist progress back, and the app's checklist timeline. Each is added
 to this record as it lands. A Teamwork Graph connector is out for good: its terms forbid regulated
 health data.
@@ -121,7 +138,8 @@ functions.
 1. The serializer, publishing, remote endpoint, pairing and rules, with their tests.
 2. The Forge app: admin page, Set up, the mirror, the demo county, the issue panel.
 3. The Outbreak coordinator, tried live on the demo site before it was committed.
-4. To come: the other two agents, the write-back triggers, the checklist timeline, the deploy and
+4. The Lab QA analyst, on the shared save path.
+5. To come: the Patient services triage agent, the write-back triggers, the checklist timeline, the deploy and
    pairing on the live project.
 
 ## 7. Testing & verification evidence
@@ -130,9 +148,9 @@ functions.
 |---|---|
 | `make functions-test` | Pass — lint, build and 731 emulator tests |
 | Rules tests | Pass — 252 |
-| `make forge-check` | Pass — typecheck, lint, 141 tests, `forge lint` |
+| `make forge-check` | Pass — typecheck, lint, 153 tests, `forge lint` |
 | `make spell` | Pass — 1,181 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker, the heading parser, the app-assignee release and the stage lookup each fail a test when broken |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split and the page walk each fail a test when broken |
 | Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app is still to run |
 

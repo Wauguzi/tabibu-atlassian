@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+
+import type { JiraClient, JiraResponse, Route } from '../jira/client';
+import { draftQaReview, listTurnaroundRisk, summariseAgreement } from './lab-qa';
+
+interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+type Handler = (method: string, path: string, body: unknown) => JiraResponse | undefined;
+
+class Fake implements JiraClient {
+  calls: Call[] = [];
+  constructor(private readonly handler: Handler) {}
+  async call(method: 'GET' | 'POST' | 'PUT', path: Route, body?: unknown): Promise<JiraResponse> {
+    this.calls.push({ method, path: path.value, body });
+    const res = this.handler(method, path.value, body);
+    if (!res) throw new Error(`unexpected call ${method} ${path.value}`);
+    return res;
+  }
+}
+
+const CFG = { projectKey: 'TLAB' };
+const NOW = new Date('2026-12-18T13:27:00.000Z');
+
+const adf = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+
+function labIssue(key: string, summary: string, statusName: string, duedate: string): unknown {
+  return { key, fields: { summary, status: { name: statusName }, duedate, labels: ['tabibu'] } };
+}
+
+function qaIssue(key: string, statusName: string, band: string | undefined): unknown {
+  return {
+    key,
+    fields: {
+      summary: `QA review · case_0123456789abcdef`,
+      status: { name: statusName },
+      description: adf(
+        band === undefined
+          ? 'The signed result disagreed with the pre-read.'
+          : `The signed result disagreed with a ${band}-confidence pre-read. Review it in the monthly QA review.`,
+      ),
+      created: '2026-12-10T10:00:00.000Z',
+    },
+  };
+}
+
+function jqlOf(fake: Fake, index: number): string {
+  return String((fake.calls[index]?.body as { jql: string }).jql);
+}
+
+function turnaroundFake(): Fake {
+  return new Fake((method, path) =>
+    method === 'POST' && path === '/rest/api/3/search/jql'
+      ? {
+          status: 200,
+          body: {
+            issues: [
+              labIssue('TLAB-11', 'Histopathology examination · case_0123456789abcdef', 'In Progress', '2026-12-15'),
+              labIssue('TLAB-12', 'Basic microscopy panel · case_fedcba9876543210', 'To Do', '2026-12-18'),
+              labIssue('TLAB-13', 'Haematology · case_0123456789abcde1', 'To Do', '2026-12-19'),
+            ],
+          },
+        }
+      : undefined,
+  );
+}
+
+function confluence(spaceFound = true): Fake {
+  return new Fake((method, path) => {
+    if (method === 'GET' && path.startsWith('/wiki/api/v2/spaces?')) {
+      return { status: 200, body: { results: spaceFound ? [{ id: '42', key: 'TABIBU' }] : [] } };
+    }
+    if (method === 'POST' && path === '/wiki/api/v2/pages') {
+      return { status: 200, body: { id: '9001', _links: { base: 'https://example.test/wiki', editui: '/pages/edit-v2/9001' } } };
+    }
+    if (method === 'POST' && path === '/wiki/rest/api/content/9001/label') {
+      return { status: 200, body: {} };
+    }
+    return undefined;
+  });
+}
+
+describe('listTurnaroundRisk', () => {
+  it('lists lab items in the window with risk wording and no case reference in test', async () => {
+    const fake = turnaroundFake();
+    const out = JSON.parse(await listTurnaroundRisk(fake, CFG, {}, NOW)) as {
+      asOf: string;
+      withinDays: number;
+      items: { key: string; test: string; status: string; due: string; risk: string }[];
+    };
+    assert.equal(out.asOf, '2026-12-18');
+    assert.equal(out.withinDays, 2);
+    assert.deepEqual(out.items, [
+      { key: 'TLAB-11', test: 'Histopathology examination', status: 'In Progress', due: '2026-12-15', risk: 'overdue by 3 days' },
+      { key: 'TLAB-12', test: 'Basic microscopy panel', status: 'To Do', due: '2026-12-18', risk: 'due today' },
+      { key: 'TLAB-13', test: 'Haematology', status: 'To Do', due: '2026-12-19', risk: 'due in 1 day' },
+    ]);
+    for (const item of out.items) {
+      assert.doesNotMatch(item.test, /case_/);
+    }
+    const jql = jqlOf(fake, 0);
+    assert.match(jql, /project = "TLAB"/);
+    assert.match(jql, /labels = "tabibu"/);
+    assert.match(jql, /labels != "tabibu-qa"/);
+    assert.match(jql, /statusCategory != Done/);
+    assert.match(jql, /duedate <= "2026-12-20"/);
+    assert.match(jql, /ORDER BY duedate ASC/);
+    assert.equal((fake.calls[0]?.body as { maxResults: number }).maxResults, 50);
+  });
+
+  it('refuses a bad withinDays before any call', async () => {
+    for (const withinDays of [15, -1, 1.5, 'abc']) {
+      const fake = turnaroundFake();
+      const out = await listTurnaroundRisk(fake, CFG, { withinDays }, NOW);
+      assert.match(out, /withinDays/);
+      assert.equal(fake.calls.length, 0, String(withinDays));
+    }
+  });
+
+  it('answers not set up and calls nothing when there is no config', async () => {
+    const fake = turnaroundFake();
+    assert.equal(await listTurnaroundRisk(fake, undefined, {}, NOW), 'Tabibu is not set up on this site yet.');
+    assert.equal(fake.calls.length, 0);
+  });
+});
+
+function agreementFake(agreed: number, disagreed: number, qa: unknown[]): Fake {
+  return new Fake((method, path, body) => {
+    if (method !== 'POST' || path !== '/rest/api/3/search/jql') {
+      return undefined;
+    }
+    const jql = String((body as { jql: string }).jql);
+    if (jql.includes('preread-agreed')) {
+      return { status: 200, body: { total: agreed, issues: Array.from({ length: agreed }, () => ({})) } };
+    }
+    if (jql.includes('preread-disagreed')) {
+      return { status: 200, body: { total: disagreed, issues: Array.from({ length: disagreed }, () => ({})) } };
+    }
+    if (jql.includes('tabibu-qa')) {
+      return { status: 200, body: { issues: qa } };
+    }
+    return undefined;
+  });
+}
+
+describe('summariseAgreement', () => {
+  it('counts agreement, rates it, and bands the QA items including Not stated', async () => {
+    const fake = agreementFake(2, 1, [
+      qaIssue('TLAB-21', 'In Progress', 'High'),
+      qaIssue('TLAB-22', 'Done', 'Low'),
+      qaIssue('TLAB-23', 'To Do', undefined),
+    ]);
+    const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
+    assert.deepEqual(out, {
+      month: '2026-12',
+      compared: 3,
+      agreed: 2,
+      disagreed: 1,
+      agreementRate: 66.7,
+      byBand: { Low: 1, Medium: 0, High: 1, 'Not stated': 1 },
+      qaItems: [
+        { key: 'TLAB-21', status: 'In Progress', band: 'High' },
+        { key: 'TLAB-22', status: 'Done', band: 'Low' },
+        { key: 'TLAB-23', status: 'To Do', band: 'Not stated' },
+      ],
+    });
+    assert.match(jqlOf(fake, 0), /created >= "2026-12-01" AND created < "2027-01-01"/);
+  });
+
+  it('counts every page, not a total the search does not return', async () => {
+    const fake = new Fake((method, path, body) => {
+      if (method !== 'POST' || path !== '/rest/api/3/search/jql') return undefined;
+      const req = body as { jql: string; nextPageToken?: string };
+      if (req.jql.includes('preread-agreed')) {
+        return req.nextPageToken === 'p2'
+          ? { status: 200, body: { total: 1, issues: Array.from({ length: 30 }, () => ({})) } }
+          : { status: 200, body: { total: 1, issues: Array.from({ length: 100 }, () => ({})), nextPageToken: 'p2' } };
+      }
+      if (req.jql.includes('preread-disagreed')) return { status: 200, body: { issues: [{}] } };
+      return { status: 200, body: { issues: [] } };
+    });
+    const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
+    assert.equal(out['agreed'], 130);
+    assert.equal(out['compared'], 131);
+  });
+
+  it('defaults to the current UTC month and gives a null rate at zero compared', async () => {
+    const fake = agreementFake(0, 0, []);
+    const out = JSON.parse(await summariseAgreement(fake, CFG, {}, NOW)) as Record<string, unknown>;
+    assert.equal(out['month'], '2026-12');
+    assert.equal(out['compared'], 0);
+    assert.equal(out['agreementRate'], null);
+    assert.deepEqual(out['byBand'], { Low: 0, Medium: 0, High: 0, 'Not stated': 0 });
+    assert.deepEqual(out['qaItems'], []);
+  });
+
+  it('refuses a bad month before any call', async () => {
+    for (const month of ['2026-13', '2026-1', 42]) {
+      const fake = agreementFake(0, 0, []);
+      const out = await summariseAgreement(fake, CFG, { month }, NOW);
+      assert.match(out, /YYYY-MM/);
+      assert.equal(fake.calls.length, 0, String(month));
+    }
+  });
+
+  it('answers not set up and calls nothing when there is no config', async () => {
+    const fake = agreementFake(0, 0, []);
+    assert.equal(await summariseAgreement(fake, undefined, {}, NOW), 'Tabibu is not set up on this site yet.');
+    assert.equal(fake.calls.length, 0);
+  });
+});
+
+function demoJira(count: number): Fake {
+  return new Fake((method, path) =>
+    method === 'POST' && path === '/rest/api/3/search/jql'
+      ? { status: 200, body: { total: count, issues: count > 0 ? [{}] : [] } }
+      : undefined,
+  );
+}
+
+const reviewPayload = {
+  month: '2026-12',
+  title: 'QA review, December 2026',
+  content: 'Agreement was 66.7 percent.\n\n- One QA item remains open',
+  demo: false,
+};
+
+describe('draftQaReview', () => {
+  it('saves an unpublished labelled draft, demo taken from Jira not the payload', async () => {
+    const jira = demoJira(1);
+    const pages = confluence();
+    const out = JSON.parse(await draftQaReview(jira, pages, CFG, reviewPayload)) as Record<string, unknown>;
+    const create = pages.calls.find((c) => c.path === '/wiki/api/v2/pages');
+    const body = create?.body as { status: string; title: string; body: { value: string } };
+    assert.equal(body.status, 'draft');
+    assert.match(body.title, /^\[Rovo draft\] /);
+    assert.match(
+      body.body.value,
+      /^<ac:structured-macro ac:name="info">.*Demo data, not a real event\. Drafted by Rovo from Tabibu Lab, 2026-12/,
+    );
+    assert.deepEqual(pages.calls.find((c) => c.path.endsWith('/label'))?.body, [
+      { prefix: 'global', name: 'rovo-draft' },
+      { prefix: 'global', name: 'tabibu-demo' },
+    ]);
+    assert.equal(out['published'], false);
+    assert.equal(out['link'], 'https://example.test/wiki/pages/edit-v2/9001');
+    assert.match(jqlOf(jira, 0), /labels = "tabibu-demo"/);
+  });
+
+  it('answers without a POST when there is no Confluence space', async () => {
+    const jira = demoJira(0);
+    const pages = confluence(false);
+    const out = await draftQaReview(jira, pages, CFG, reviewPayload);
+    assert.match(out, /no Confluence space with the key TABIBU/);
+    assert.equal(pages.calls.some((c) => c.method === 'POST'), false);
+  });
+
+  it('checks title, content and length before any call', async () => {
+    const cases: Record<string, unknown>[] = [
+      { month: '2026-12', title: '', content: 'text' },
+      { month: '2026-12', title: 'QA review', content: '' },
+      { month: '2026-12', title: 'QA review', content: 'x'.repeat(20001) },
+      { month: '2026-13', title: 'QA review', content: 'text' },
+      { title: 'QA review', content: 'text' },
+    ];
+    for (const payload of cases) {
+      const jira = demoJira(1);
+      const pages = confluence();
+      const out = await draftQaReview(jira, pages, CFG, payload);
+      assert.ok(out.length > 0);
+      assert.equal(jira.calls.length, 0, JSON.stringify(payload).slice(0, 60));
+      assert.equal(pages.calls.length, 0);
+    }
+  });
+
+  it('answers not set up and calls nothing when there is no config', async () => {
+    const jira = demoJira(1);
+    const pages = confluence();
+    assert.equal(await draftQaReview(jira, pages, undefined, reviewPayload), 'Tabibu is not set up on this site yet.');
+    assert.equal(jira.calls.length, 0);
+    assert.equal(pages.calls.length, 0);
+  });
+});

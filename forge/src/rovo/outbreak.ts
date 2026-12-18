@@ -2,12 +2,11 @@ import { route, type JiraClient } from '../jira/client';
 import type { ConfluenceClient } from '../confluence/client';
 import { DEMO_LABEL } from '../contract';
 import { IDSR_RESPONSE_STEPS } from '../data/checklist';
-import { DRAFT_LABEL, MAX_CONTENT, draftBanner, draftTitle, plainTextToStorage } from './draft';
+import { MAX_CONTENT, saveDraftPage } from './draft';
 
 const OUTBREAK_LABEL = 'tabibu-outbreak';
 const DEFAULT_SPACE_KEY = 'TABIBU';
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
-const SPACE_KEY = /^[A-Za-z0-9~]{1,255}$/;
 const MAX_ALERT_TEXT = 4000;
 const MAX_COMMENTS = 10;
 
@@ -154,16 +153,6 @@ export function getIdsrGuidance(): string {
   });
 }
 
-async function spaceIdOf(confluence: ConfluenceClient, spaceKey: string): Promise<string | undefined> {
-  const res = await confluence.call('GET', route`/wiki/api/v2/spaces?keys=${spaceKey}&limit=1`);
-  if (res.status >= 300) {
-    return undefined;
-  }
-  const results = field(res.body, 'results');
-  const first: unknown = Array.isArray(results) ? results[0] : undefined;
-  return text(field(first, 'id'));
-}
-
 export async function draftSituationReport(
   jira: JiraClient,
   confluence: ConfluenceClient,
@@ -187,41 +176,8 @@ export async function draftSituationReport(
     return incident;
   }
   const spaceKey = text(payload['spaceKey'])?.trim() || DEFAULT_SPACE_KEY;
-  if (!SPACE_KEY.test(spaceKey)) {
-    return `${spaceKey} is not a Confluence space key.`;
-  }
-  const spaceId = await spaceIdOf(confluence, spaceKey);
-  if (spaceId === undefined) {
-    return `There is no Confluence space with the key ${spaceKey} that you can see. Create one, or tell me which space to use.`;
-  }
   // The demo flag comes from the work item, not the agent, so a demo report can never read as real.
   const labels = field(incident, 'fields', 'labels');
   const demo = Array.isArray(labels) && labels.includes(DEMO_LABEL);
-  const created = await confluence.call('POST', route`/wiki/api/v2/pages`, {
-    spaceId,
-    status: 'draft',
-    title: draftTitle(title),
-    body: { representation: 'storage', value: draftBanner(`Tabibu Outbreaks ${key}`, demo) + plainTextToStorage(content) },
-  });
-  if (created.status >= 300) {
-    return `Confluence could not save the draft (status ${created.status}).`;
-  }
-  const pageId = text(field(created.body, 'id'));
-  if (pageId !== undefined) {
-    // The banner and title already mark the draft; a missing label must not lose it.
-    await confluence.call('POST', route`/wiki/rest/api/content/${pageId}/label`, [
-      { prefix: 'global', name: DRAFT_LABEL },
-      ...(demo ? [{ prefix: 'global', name: DEMO_LABEL }] : []),
-    ]);
-  }
-  const base = text(field(created.body, '_links', 'base')) ?? '';
-  const edit = text(field(created.body, '_links', 'editui')) ?? text(field(created.body, '_links', 'webui')) ?? '';
-  return JSON.stringify({
-    saved: 'draft',
-    published: false,
-    title: draftTitle(title),
-    space: spaceKey,
-    link: edit.length > 0 ? `${base}${edit}` : undefined,
-    next: 'A person reviews the draft and publishes it from Confluence.',
-  });
+  return saveDraftPage(confluence, { spaceKey, title, content, source: `Tabibu Outbreaks ${key}`, demo });
 }

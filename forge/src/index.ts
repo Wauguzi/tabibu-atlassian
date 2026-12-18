@@ -14,6 +14,7 @@ import { setUp } from './setup/setup';
 import { asAppJira, asUserJira } from './jira/client';
 import { asUserConfluence } from './confluence/client';
 import { draftSituationReport, getIdsrGuidance, getIncidentContext, type ActionPayload } from './rovo/outbreak';
+import { draftQaReview, listTurnaroundRisk, summariseAgreement } from './rovo/lab-qa';
 import { IDSR_RESPONSE_STEPS } from './data/checklist';
 import { applyCaseStage, applyPrereadCompared, type LabConfig } from './jira/lab';
 import {
@@ -254,3 +255,9 @@ export const rovoGetIncidentContext = (payload: ActionPayload): Promise<string> 
 export const rovoGetIdsrGuidance = (): string => getIdsrGuidance();
 export const rovoDraftSituationReport = (payload: ActionPayload): Promise<string> =>
   draftSituationReport(asUserJira, asUserConfluence, payload);
+export const rovoListTurnaroundRisk = async (payload: ActionPayload): Promise<string> =>
+  listTurnaroundRisk(asUserJira, await kvsConfig.lab(), payload, new Date());
+export const rovoSummariseAgreement = async (payload: ActionPayload): Promise<string> =>
+  summariseAgreement(asUserJira, await kvsConfig.lab(), payload, new Date());
+export const rovoDraftQaReview = async (payload: ActionPayload): Promise<string> =>
+  draftQaReview(asUserJira, asUserConfluence, await kvsConfig.lab(), payload);
