@@ -47,10 +47,7 @@ function Panel() {
       {view.timeline.length > 0 ? (
         <Stack space="space.100">
           {view.timeline.map((row, index) => (
-            <Inline key={index} space="space.100">
-              <Text>{row.label}</Text>
-              <Text>{row.when}</Text>
-            </Inline>
+            <Text key={index}>{`${row.label}: ${row.when}`}</Text>
           ))}
         </Stack>
       ) : (
