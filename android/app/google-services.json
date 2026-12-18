@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "68236033976",
+    "project_id": "tabibu-atlassian",
+    "storage_bucket": "tabibu-atlassian.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:68236033976:android:28013e20b9dd9c7450194d",
+        "android_client_info": {
+          "package_name": "com.tabibukenya.tabibu.atlassian"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "68236033976-eqqnn5t7bc7jhpp3sv8420kv2kf4nt3o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tabibukenya.tabibu.atlassian",
+            "certificate_hash": "7de23be4bf90be31250733b45b17c9c54c61faf3"
+          }
+        },
+        {
+          "client_id": "68236033976-uhgcarkedren0h847qk1hj5j1ugm9cqh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tabibukenya.tabibu.atlassian",
+            "certificate_hash": "a188169d11286658164547ef63781a461637608e"
+          }
+        },
+        {
+          "client_id": "68236033976-3r536eudupk7jj20q818lelh8aerngfm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlcGWOux-b6ZC6MEYUDjBsqJJSrMkuZU8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "68236033976-3r536eudupk7jj20q818lelh8aerngfm.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "68236033976-31eq7eeq2as88galrs7rtldd6fhpo1au.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.tabibukenya.tabibu.atlassian"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
