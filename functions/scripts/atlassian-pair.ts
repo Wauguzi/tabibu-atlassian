@@ -22,7 +22,7 @@ const [site = '', url = '', cloudId = ''] = process.argv.slice(2).filter((a) => 
 function isWebTrigger(raw: string): boolean {
   try {
     const u = new URL(raw);
-    return u.protocol === 'https:' && /(^|\.)(atlassian-dev\.net|atlassian\.net|atlassian\.com)$/.test(u.hostname);
+    return u.protocol === 'https:' && /(^|\.)(atlassian\.app|atlassian-dev\.net|atlassian\.net|atlassian\.com)$/.test(u.hostname);
   } catch {
     return false;
   }

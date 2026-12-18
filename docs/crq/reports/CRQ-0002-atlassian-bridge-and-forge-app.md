@@ -32,6 +32,8 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   maps the site's cloud id to its pairing before it accepts a write-back.
 - **Pairing is an operator step.** `make atlassian-pair` reads the secret with echo off and pipes
   it in, so it never sits in shell history or a process list.
+  It accepts only a web trigger URL on an Atlassian host; the first live pairing showed Forge
+  now issues them on `*.webtrigger.atlassian.app`, which the check had missed.
 - **The rules give clients nothing.** `atlassianInstallations` and `atlassianWriteBacks` are
   server-only, and a rules test proves every client read and write is denied.
 
