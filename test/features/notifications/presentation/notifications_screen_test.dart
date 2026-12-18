@@ -44,11 +44,13 @@ NotificationModel _row({
   String status = 'Unread',
   String title = '',
   String message = '',
+  Map<String, String> templateArgs = const {},
   String deepLink = '',
 }) => NotificationModel(
   uid: uid,
   creationDate: at.toIso8601String(),
   templateKey: templateKey,
+  templateArgs: templateArgs,
   category: category,
   status: status,
   title: title,
@@ -131,6 +133,33 @@ void main() {
       await tester.pumpApp(screen(role));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('a delivered alert row shows the server copy with its names', (
+      tester,
+    ) async {
+      const message =
+          'Demo: Health alert: Cholera in Kisumu County. '
+          'This is a test, not a real alert.';
+      final now = DateTime.now().toUtc().add(_nairobiOffset);
+      when(() => blocs.notifications.state).thenReturn(
+        NotificationsLoadSuccess(
+          items: [
+            _row(
+              uid: 'n-alert',
+              at: _nairobiNoon(now),
+              templateKey: 'alertDeliveredClinicianDemo',
+              category: 'Alert',
+              templateArgs: const {'diseaseId': 'cholera', 'countyId': '42'},
+              message: message,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpApp(screen(.doctor));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(find.textContaining(' in  County'), findsNothing);
+    });
 
     testWidgets('requests the inbox on open', (tester) async {
       await tester.pumpApp(screen(.patient));

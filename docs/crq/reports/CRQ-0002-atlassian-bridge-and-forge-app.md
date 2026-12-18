@@ -111,6 +111,14 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
 - **No result, diagnosis, advice or promised date.** The prompt sends anything clinical to the
   patient's clinician in Tabibu and promises no timing beyond the lab item's due date.
 
+### 1.6 A fix from the live loop
+
+- **A delivered alert's inbox row shows its names.** The row carries the disease and county ids,
+  and the server writes its text with the names already in. The app re-rendered the row from its
+  template, found no names and showed "Health alert:  in  County". For the four delivered-alert
+  templates, `keepsServerCopy` now keeps the server's text when the names are missing, in the
+  inbox and in the in-app banner. The push and the alert itself were right and are unchanged.
+
 ## 2. Business justification
 
 The Codegeist entry is Tabibu in Atlassian:
@@ -121,7 +129,7 @@ while nothing clinical leaves Firebase.
 
 **In scope:** the serializer, signed publishing, the remote endpoint and pairing (§1.1); the Forge
 app's admin page, mirror, demo county and issue panel (§1.2); the Outbreak coordinator (§1.3);
-the Lab QA analyst (§1.4); Patient services triage (§1.5).
+the Lab QA analyst (§1.4); Patient services triage (§1.5); the delivered-alert row (§1.6).
 
 **Explicitly out of scope, for now:** Forge triggers that write checklist progress back, and the app's checklist timeline. Each is added
 to this record as it lands. A Teamwork Graph connector is out for good: its terms forbid regulated
@@ -158,7 +166,8 @@ functions.
 5. The docs: the [Atlassian bridge](../../architecture/reports/atlassian_bridge.md) report, the
    README section and threat-model rows T-25 to T-30.
 6. Patient services triage, saving its reply as an internal comment.
-7. To come: the write-back triggers, the checklist timeline
+7. The delivered-alert row, found on the live loop.
+8. To come: the write-back triggers, the checklist timeline
    and the live loop from the app.
 
 ## 7. Testing & verification evidence
@@ -168,10 +177,11 @@ functions.
 | `make functions-test` | Pass — lint, build and 731 emulator tests |
 | Rules tests | Pass — 252 |
 | `make forge-check` | Pass — typecheck, lint, 161 tests, `forge lint` |
+| `make test` | Pass — 3,986 |
 | `make spell` | Pass — 1,185 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false` and the request label check each fail a test when broken |
-| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line |
-| Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app is still to run |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check and the delivered-alert row's server copy each fail a test when broken |
+| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release |
+| Certification | Open: rules and functions deployed and the demo site paired on 19 December; the lab loop from the app ran on 19 December; the outbreak loop from the app is still to run |
 
 ## 8. Approval
 

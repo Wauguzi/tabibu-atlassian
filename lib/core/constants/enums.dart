@@ -2043,6 +2043,19 @@ enum NotificationTemplate {
     .unknown => l10n.notificationUnknownBody,
   };
 
+  /// The row carries ids; the server's copy carries the names.
+  bool keepsServerCopy(Map<String, String> args) {
+    final lacksNames =
+        (args['disease'] ?? '').isEmpty || (args['county'] ?? '').isEmpty;
+    return switch (this) {
+      .alertDeliveredClinician ||
+      .alertDeliveredPatient ||
+      .alertDeliveredClinicianDemo ||
+      .alertDeliveredPatientDemo => lacksNames,
+      _ => false,
+    };
+  }
+
   /// The plural count for the collapsed message rows; missing or invalid
   /// reads as one, the singular line.
   static int _count(Map<String, String> args) =>

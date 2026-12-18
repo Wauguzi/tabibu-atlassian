@@ -487,8 +487,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final declined = _settled[row.uid] == NotificationActionStatus.declined;
     final answer = _canAnswer(row);
     // The inbox re-renders from the template in the current language; a row
-    // whose template the app does not know keeps the server's copy.
-    final subtitle = template == NotificationTemplate.unknown
+    // whose template the app does not know, or whose args carry ids without
+    // the names, keeps the server's copy.
+    final subtitle =
+        template == NotificationTemplate.unknown ||
+            template.keepsServerCopy(row.templateArgs)
         ? row.message
         : template.body(l10n, row.templateArgs);
     final (icon, tone) = switch (row.categoryValue) {
