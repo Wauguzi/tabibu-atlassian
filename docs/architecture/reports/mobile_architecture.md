@@ -7,8 +7,10 @@
 > [`mobile_design_system.md`](../../design/reports/mobile_design_system.md)
 > for the visual layer, [`ai_preread_service.md`](./ai_preread_service.md)
 > for the AI jobs, [`notifications_engine.md`](./notifications_engine.md)
-> for the inbox and push, and
-> [`outbreak_alert_engine.md`](./outbreak_alert_engine.md) for alerts.
+> for the inbox and push,
+> [`outbreak_alert_engine.md`](./outbreak_alert_engine.md) for alerts, and
+> [`atlassian_bridge.md`](./atlassian_bridge.md) for the Forge app that mirrors
+> Tabibu's work into Jira, Jira Service Management and Confluence.
 
 | Field | Value |
 |---|---|

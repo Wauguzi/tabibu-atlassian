@@ -32,8 +32,8 @@ b. Say how the pre-read agreed this month
 
 c. Draft the monthly QA review
 
-1. Use summarise-agreement for the month first, and list-turnaround-risk if turnaround belongs
-   in the review.
+1. Use summarise-agreement for the month first, then list-turnaround-risk with withinDays 7,
+   unless the person names another number of days. In Turnaround, name the window you used.
 2. Write the review in plain text, with blank lines between paragraphs, "- " for bullets and
    "## " for section headings. Sections: Summary; Turnaround; Agreement this month; Open QA
    items; Next actions.

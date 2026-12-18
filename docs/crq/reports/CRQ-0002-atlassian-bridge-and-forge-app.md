@@ -93,6 +93,9 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   one page would stop silently at 100; each count follows the page token to the end.
 - **Agreement is not a performance measure.** The prompt says so, and never ranks or names a
   person.
+- **The review looks a week ahead.** Left to the default two days, the first live review said
+  nothing was at risk while eleven items were due within five; the review now asks for seven days
+  and names the window it used.
 
 ## 2. Business justification
 
@@ -139,8 +142,10 @@ functions.
 2. The Forge app: admin page, Set up, the mirror, the demo county, the issue panel.
 3. The Outbreak coordinator, tried live on the demo site before it was committed.
 4. The Lab QA analyst, on the shared save path.
-5. To come: the Patient services triage agent, the write-back triggers, the checklist timeline, the deploy and
-   pairing on the live project.
+5. The docs: the [Atlassian bridge](../../architecture/reports/atlassian_bridge.md) report, the
+   README section and threat-model rows T-25 to T-30.
+6. To come: the Patient services triage agent, the write-back triggers, the checklist timeline
+   and the live loop from the app.
 
 ## 7. Testing & verification evidence
 
@@ -151,7 +156,7 @@ functions.
 | `make forge-check` | Pass — typecheck, lint, 153 tests, `forge lint` |
 | `make spell` | Pass — 1,181 files, 0 issues |
 | Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split and the page walk each fail a test when broken |
-| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident |
+| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app is still to run |
 
 ## 8. Approval
@@ -173,6 +178,6 @@ Open until each is done:
 
 ## 10. Related records
 
-- Architecture/design references: [architecture](../../architecture/reports/mobile_architecture.md), [threat model](../../security/reports/firebase_and_ai_service_threat_model.md)
+- Architecture/design references: [architecture](../../architecture/reports/mobile_architecture.md), [Atlassian bridge](../../architecture/reports/atlassian_bridge.md), [threat model](../../security/reports/firebase_and_ai_service_threat_model.md)
 - Baseline: [CRQ-0001](./CRQ-0001-baseline.md)
 - Related Incident Report(s): none

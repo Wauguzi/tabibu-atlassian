@@ -168,6 +168,27 @@ The details are in the [architecture](docs/architecture/reports/mobile_architect
 [threat model](docs/security/reports/firebase_and_ai_service_threat_model.md). The
 architecture's §16 says what is live and what is not.
 
+## Tabibu in Atlassian
+
+The same work also lives on a lab's Atlassian site. A Forge app mirrors Firebase events
+into three spaces: Tabibu Lab for the case queue, Tabibu Outbreaks for a county's
+incident response, and Tabibu Patient Services, a service desk for the requests a
+patient raises. Rovo agents read those spaces as the person chatting and draft for a
+person to check: the outbreak coordinator drafts a situation report, and the Lab QA
+analyst drafts a quality review. A demo county fills the spaces with synthetic cases,
+alerts and requests, so the whole loop can be walked through without any real record.
+
+Install the app on the site, open its Tabibu admin page and run Set up, then start the
+demo county from the same page. To let real events in, connect the site from the admin
+page and pair it with `make atlassian-pair`, which stores the site's secret server-side
+from a hidden prompt. Before you push the app, run `make forge-check` from the
+repository root: it lints, tests and runs the Forge linter over `forge/`.
+
+What crosses is shapes, not stories. Signed events carry keyed references, stages,
+times and the approved alert text, and nothing patient-identifiable or clinical ever
+leaves Firebase. The full picture, the envelope, the allowlist and the pairing, is in
+the [Atlassian bridge](docs/architecture/reports/atlassian_bridge.md).
+
 ## Running it
 
 You need the Flutter version in `pubspec.yaml`, and Java 21 and Node.js for the Firebase
