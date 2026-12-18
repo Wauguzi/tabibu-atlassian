@@ -1,0 +1,111 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          }
+        ]
+      },
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local",
+        "src/**/*.test.ts",
+        "src/**/*.test-support.ts",
+        "src/seed.ts"
+      ],
+      "predeploy": [
+        "cd \"$RESOURCE_DIR\" && ./node_modules/.bin/eslint src",
+        "cd \"$RESOURCE_DIR\" && ./node_modules/.bin/tsc -p tsconfig.build.json"
+      ]
+    }
+  ],
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "functions": {
+      "port": 5001
+    },
+    "storage": {
+      "port": 9199
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    },
+    "singleProjectMode": true
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "tabibu-atlassian",
+          "appId": "1:68236033976:android:28013e20b9dd9c7450194d",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "tabibu-atlassian",
+          "appId": "1:68236033976:ios:49422e7fab485d4850194d",
+          "uploadDebugSymbols": true,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "tabibu-atlassian",
+          "configurations": {
+            "android": "1:68236033976:android:28013e20b9dd9c7450194d",
+            "ios": "1:68236033976:ios:49422e7fab485d4850194d",
+            "web": "1:68236033976:web:f99d3fd053d1ea4a50194d"
+          }
+        }
+      }
+    }
+  }
+}
