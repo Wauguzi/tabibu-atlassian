@@ -1,0 +1,6 @@
+app_identifier("com.tabibukenya.tabibu.atlassian")
+package_name("com.tabibukenya.tabibu.atlassian")
+
+# Account values come from the environment.
+team_id(ENV["APPLE_TEAM_ID"])
+itc_team_id(ENV["ITC_TEAM_ID"])

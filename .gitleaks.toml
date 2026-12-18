@@ -1,0 +1,36 @@
+# Firebase client API keys are public identifiers (threat model §2).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Firebase client API keys in the FlutterFire config"
+targetRules = ["gcp-api-key", "generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^AIza[0-9A-Za-z_-]{35}$''']
+paths = [
+  '''^android/app/google-services\.json$''',
+  '''^ios/Runner/GoogleService-Info\.plist$''',
+  '''^lib/firebase_options\.dart$''',
+]
+
+[[allowlists]]
+description = "A stored preference's key name, not a credential"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^symptom_voice_consent_v1$''']
+paths = [
+  '''^lib/features/practitioners/presentation/widgets/symptom_voice_controls\.dart$''',
+]
+
+[[allowlists]]
+description = "AI Logic template ids (name-vN or name-vN-N-N), not credentials"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^[a-z][a-z-]*-v[0-9]+(-[0-9]+)*$''']
+paths = [
+  '''^lib/core/services/ai_logic_service\.dart$''',
+  '''^test/core/services/ai_logic_[a-z_]+_test\.dart$''',
+]
