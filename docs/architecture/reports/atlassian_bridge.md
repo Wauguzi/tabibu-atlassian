@@ -128,27 +128,30 @@ assignee can strand work in a queue nobody watches, while a human assignee is ke
 
 ## 6. Rovo agents
 
-Two agents are declared in the manifest, and both read as the person chatting.
+Three agents are declared in the manifest, and all read as the person chatting.
 
 | Agent | Reads | May write |
 |---|---|---|
 | Outbreak coordinator | incident context and its sub-tasks, IDSR guidance | an unpublished Confluence draft |
 | Lab QA analyst | turnaround risk, agreement summary | an unpublished Confluence draft |
+| Patient services triage | open requests, one request and its lab item's status and due date | an internal comment on the request |
 
 The coordinator helps the person on an outbreak incident: it reads the incident and
 its sub-tasks and the county checklist guidance, and it can save a situation report
 as a draft page. The Lab QA analyst reviews turnaround risk and how often the
 pre-read agreed with the signed result in a month, which is not a measure of anyone's
-performance, and it can save that review as a draft page. A
-patient services triage agent is planned, to read the service desk queue and draft
-a reply for a person to send; it is not in the manifest yet.
+performance, and it can save that review as a draft page. Patient services triage
+reads a patient request and suggests a reply, saved as an internal comment that
+opens with a fixed AI-suggestion line; the patient never sees it, and a staff member
+writes the reply.
 
 Every read runs as the chatting person, so Rovo shows only what that person can
 already see in Jira. Every write is a draft: an unpublished Confluence page labelled
-`rovo-draft`, saved into the configured space, and nothing else. No action
+`rovo-draft`, saved into the configured space, or an internal comment whose
+`public: false` is fixed in code, and nothing else. No action
 publishes, replies to a patient, or changes a case or an incident, because Tabibu
 stays the source of truth for clinical state and Jira mirrors a stage without
-changing it. Two people gates stand before a draft is saved: each prompt tells the
+changing it. Two people gates stand before a draft or a comment is saved: each prompt tells the
 agent to show the draft and ask before saving, and Rovo shows its own confirmation
 card for a create, which the person accepts or declines. The demo is marked in code,
 never by the model: a synthetic incident carries the demo banner and label, and the

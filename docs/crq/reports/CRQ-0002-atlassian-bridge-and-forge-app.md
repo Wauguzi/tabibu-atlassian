@@ -97,6 +97,20 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   nothing was at risk while eleven items were due within five; the review now asks for seven days
   and names the window it used.
 
+### 1.5 Patient services triage (Rovo)
+
+- **Two actions, `asUser`, on Tabibu requests only.** `get-request-context` lists open requests,
+  or reads one by category, status, created time and its template text, plus the linked lab
+  item's status and due date; it never asks Jira for comments and never returns the request
+  reference. `suggest-reply` saves a suggested reply.
+- **The reply is an internal comment, fixed in code.** `public: false` is a literal, never from
+  the agent, and the first line, "AI suggestion, drafted by Rovo. Not sent to the patient: a staff
+  member checks it and writes the reply.", is added in code. A person writes every public reply.
+- **The label is checked first.** Both actions read the work item and stop, with no further call
+  and no write, unless it carries `tabibu-service`.
+- **No result, diagnosis, advice or promised date.** The prompt sends anything clinical to the
+  patient's clinician in Tabibu and promises no timing beyond the lab item's due date.
+
 ## 2. Business justification
 
 The Codegeist entry is Tabibu in Atlassian:
@@ -107,10 +121,9 @@ while nothing clinical leaves Firebase.
 
 **In scope:** the serializer, signed publishing, the remote endpoint and pairing (§1.1); the Forge
 app's admin page, mirror, demo county and issue panel (§1.2); the Outbreak coordinator (§1.3);
-the Lab QA analyst (§1.4).
+the Lab QA analyst (§1.4); Patient services triage (§1.5).
 
-**Explicitly out of scope, for now:** the Patient services triage agent,
-Forge triggers that write checklist progress back, and the app's checklist timeline. Each is added
+**Explicitly out of scope, for now:** Forge triggers that write checklist progress back, and the app's checklist timeline. Each is added
 to this record as it lands. A Teamwork Graph connector is out for good: its terms forbid regulated
 health data.
 
@@ -121,7 +134,7 @@ health data.
 | Data model (Firestore, Hive) | Additive | `atlassianInstallations`, `atlassianWriteBacks`; no Hive change |
 | Roles & case scoping | None | Server-only collections; no client path reaches them |
 | Clinical safety | Guarded | Rovo writes drafts only; the alert text that reaches Jira is the approved text |
-| AI service (prompts, models, thresholds) | New prompt | `forge/prompts/outbreak-coordinator.txt`; no Tabibu model or threshold changed |
+| AI service (prompts, models, thresholds) | New prompts | `forge/prompts/` for the three agents; no Tabibu model or threshold changed |
 | Security (rules, App Check, RASP, secrets) | Affected | HMAC-signed events, FIT-verified remote, server-only rules; secrets never in the repository |
 | Data protection (PHI, de-identification, model endpoints) | High, controlled | Only allowlisted, non-identifying fields leave; tested against a record with every identifier set |
 | Design system / UI consistency | Atlassian's | UI Kit components, so the screens read as Atlassian's own |
@@ -144,7 +157,8 @@ functions.
 4. The Lab QA analyst, on the shared save path.
 5. The docs: the [Atlassian bridge](../../architecture/reports/atlassian_bridge.md) report, the
    README section and threat-model rows T-25 to T-30.
-6. To come: the Patient services triage agent, the write-back triggers, the checklist timeline
+6. Patient services triage, saving its reply as an internal comment.
+7. To come: the write-back triggers, the checklist timeline
    and the live loop from the app.
 
 ## 7. Testing & verification evidence
@@ -153,10 +167,10 @@ functions.
 |---|---|
 | `make functions-test` | Pass — lint, build and 731 emulator tests |
 | Rules tests | Pass — 252 |
-| `make forge-check` | Pass — typecheck, lint, 153 tests, `forge lint` |
-| `make spell` | Pass — 1,181 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split and the page walk each fail a test when broken |
-| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named |
+| `make forge-check` | Pass — typecheck, lint, 161 tests, `forge lint` |
+| `make spell` | Pass — 1,185 files, 0 issues |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false` and the request label check each fail a test when broken |
+| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app is still to run |
 
 ## 8. Approval

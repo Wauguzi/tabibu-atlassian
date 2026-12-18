@@ -174,8 +174,9 @@ The same work also lives on a lab's Atlassian site. A Forge app mirrors Firebase
 into three spaces: Tabibu Lab for the case queue, Tabibu Outbreaks for a county's
 incident response, and Tabibu Patient Services, a service desk for the requests a
 patient raises. Rovo agents read those spaces as the person chatting and draft for a
-person to check: the outbreak coordinator drafts a situation report, and the Lab QA
-analyst drafts a quality review. A demo county fills the spaces with synthetic cases,
+person to check: the outbreak coordinator drafts a situation report, the Lab QA
+analyst drafts a quality review, and Patient services triage suggests a reply as an
+internal comment that a staff member reads before writing to the patient. A demo county fills the spaces with synthetic cases,
 alerts and requests, so the whole loop can be walked through without any real record.
 
 Install the app on the site, open its Tabibu admin page and run Set up, then start the

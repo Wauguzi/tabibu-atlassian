@@ -28,6 +28,16 @@ modules:
         - list-turnaround-risk
         - summarise-agreement
         - draft-qa-review
+    - key: services-triage
+      name: Patient services triage
+      description: Helps lab staff triage patient requests in Tabibu Patient Services. Reads requests and saves suggested replies as internal comments staff review; it never replies to a patient.
+      prompt: resource:prompts;services-triage.txt
+      conversationStarters:
+        - Summarise the open requests
+        - Suggest a reply to this request
+      actions:
+        - get-request-context
+        - suggest-reply
   action:
     - key: get-incident-context
       name: Get outbreak response context
@@ -125,6 +135,33 @@ modules:
           type: string
           required: false
           description: The space to save the draft in. Defaults to TABIBU.
+    - key: get-request-context
+      name: Get patient request context
+      function: rovo-request-context
+      actionVerb: GET
+      description: Reads a Tabibu patient request (category, status, created time and its de-identified text) and the linked lab item's status and due date. With no key, lists the open requests. Never returns a request reference or any comment.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The patient request work item key, for example TSVC-1. Leave empty to list the open requests.
+    - key: suggest-reply
+      name: Suggest a reply to a patient request
+      function: rovo-suggest-reply
+      actionVerb: UPDATE
+      description: Saves a suggested reply as an internal comment on a Tabibu patient request, marked in code as an AI suggestion. The comment is never public and never sent to the patient; a staff member reviews it and writes the reply.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The patient request work item key, for example TSVC-1.
+        reply:
+          title: Suggested reply
+          type: string
+          required: true
+          description: The suggested reply text, at most 2000 characters. Saved as an internal comment only.
   jira:adminPage:
     - key: tabibu-admin
       resource: admin
@@ -166,6 +203,10 @@ modules:
       handler: index.rovoSummariseAgreement
     - key: rovo-draft-qa
       handler: index.rovoDraftQaReview
+    - key: rovo-request-context
+      handler: index.rovoGetRequestContext
+    - key: rovo-suggest-reply
+      handler: index.rovoSuggestReply
 resources:
   - key: admin
     path: src/frontend/admin.tsx
