@@ -427,6 +427,22 @@ export const queryRegistry: QueryEntry[] = [
     filters: [],
     orderBy: [{ field: 'lastUpdatedAt', direction: 'asc' }],
   },
+  // Atlassian publisher: the sites paired to receive events.
+  {
+    id: 'atlassianInstallations.active',
+    collection: 'atlassianInstallations',
+    scope: 'collection',
+    filters: [{ field: 'active', op: '==' }],
+    orderBy: [],
+  },
+  // atlassianRemote: the paired site a Forge call comes from.
+  {
+    id: 'atlassianInstallations.byCloudId',
+    collection: 'atlassianInstallations',
+    scope: 'collection',
+    filters: [{ field: 'cloudId', op: '==' }],
+    orderBy: [],
+  },
   // Client deltas (matrix 15): pinned here so the index coverage test keeps the
   // composite indexes the app needs. Cloud Functions do not call these.
   {

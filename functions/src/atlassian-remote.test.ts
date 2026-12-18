@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+
+import { emulatorDeps, resetEmulators } from './emulator.test-support';
+import { INSTALLATIONS } from './atlassian-publish';
+import {
+  FIT_ISSUER,
+  FORGE_APP_ID,
+  handleRemote,
+  KeySet,
+  parseWriteBack,
+  WRITE_BACKS,
+  type RemoteDeps,
+} from './atlassian-remote';
+
+const CLOUD = 'd0d52620-3203-4cfa-8db5-f2587155f0dd';
+const NOW = new Date('2026-12-18T12:00:00.000Z');
+const NOW_S = Math.floor(NOW.getTime() / 1000);
+const ALERT = 'alert_0123456789abcdef';
+const CASE = 'case_0123456789abcdef';
+
+const atlassianKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const strangerKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwks = { keys: [{ ...atlassianKey.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' }] };
+
+function b64(o: unknown): string {
+  return Buffer.from(JSON.stringify(o)).toString('base64url');
+}
+
+function fit(over: Record<string, unknown> = {}, key = atlassianKey.privateKey, kid = 'k1'): string {
+  const claims = {
+    iss: FIT_ISSUER,
+    aud: FORGE_APP_ID,
+    iat: NOW_S - 5,
+    nbf: NOW_S - 5,
+    exp: NOW_S + 55,
+    app: { id: FORGE_APP_ID, installationId: 'ari:cloud:ecosystem::installation/x' },
+    context: { cloudId: CLOUD },
+    ...over,
+  };
+  const head = `${b64({ alg: 'RS256', kid, typ: 'JWT' })}.${b64(claims)}`;
+  return `${head}.${sign('RSA-SHA256', Buffer.from(head), key).toString('base64url')}`;
+}
+
+const tick = (over: Record<string, unknown> = {}) => ({
+  op: 'checklist.progress',
+  alertRef: ALERT,
+  stepKey: 'notify-county',
+  done: true,
+  doneCount: 1,
+  total: 8,
+  at: '2026-12-18T11:00:00.000Z',
+  ...over,
+});
+
+function deps(): { deps: RemoteDeps; logs: string[] } {
+  const logs: string[] = [];
+  return { deps: { db: emulatorDeps().db, now: () => NOW, log: (l) => logs.push(l) }, logs };
+}
+
+const keys = () => new KeySet(async () => jwks);
+
+async function call(body: unknown, token = fit(), method = 'POST') {
+  const { deps: d, logs } = deps();
+  const out = await handleRemote(
+    { method, authorization: `Bearer ${token}`, rawBody: Buffer.from(JSON.stringify(body)) },
+    keys(),
+    d,
+  );
+  return { ...out, logs };
+}
+
+async function pair(active = true) {
+  await emulatorDeps().db.collection(INSTALLATIONS).doc('demo').set({
+    active,
+    cloudId: CLOUD,
+    webTriggerUrl: 'https://x.atlassian-dev.net/y',
+    secret: 's'.repeat(43),
+  });
+}
+
+async function writeBacks(): Promise<Record<string, unknown>[]> {
+  const snap = await emulatorDeps().db.collection(WRITE_BACKS).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+describe('atlassian-remote', () => {
+  beforeEach(async () => {
+    await resetEmulators();
+    await pair();
+  });
+
+  it('stores a checklist tick from a paired site with a valid token', async () => {
+    const out = await call(tick());
+    assert.equal(out.status, 200);
+    const [doc] = await writeBacks();
+    assert.equal(doc.id, `${ALERT}__demo`);
+    assert.deepEqual(
+      { doneCount: doc.doneCount, total: doc.total, steps: doc.steps },
+      { doneCount: 1, total: 8, steps: { 'notify-county': { done: true, at: '2026-12-18T11:00:00.000Z' } } },
+    );
+  });
+
+  it('refuses, and stores nothing, for any token that is not a live Forge token for this app', async () => {
+    const bad: [string, string][] = [
+      ['stranger key', fit({}, strangerKey.privateKey)],
+      ['unknown kid', fit({}, atlassianKey.privateKey, 'k9')],
+      ['other issuer', fit({ iss: 'someone' })],
+      ['other audience', fit({ aud: 'ari:cloud:ecosystem::app/other' })],
+      ['other app id', fit({ app: { id: 'ari:cloud:ecosystem::app/other' } })],
+      ['expired', fit({ exp: NOW_S - 120 })],
+      ['not yet valid', fit({ nbf: NOW_S + 120 })],
+      ['isolated cloud', fit({ icLabel: 'orange' })],
+      ['no cloud id', fit({ context: {} })],
+      ['unpaired site', fit({ context: { cloudId: '11111111-2222-3333-4444-555555555555' } })],
+      ['garbage', 'a.b.c'],
+    ];
+    for (const [name, token] of bad) {
+      const out = await call(tick(), token);
+      assert.equal(out.status, 401, name);
+      assert.deepEqual(out.body, {}, name);
+    }
+    const tampered = fit().split('.');
+    tampered[1] = b64({ ...JSON.parse(Buffer.from(tampered[1], 'base64url').toString()), context: { cloudId: CLOUD, x: 1 } });
+    assert.equal((await call(tick(), tampered.join('.'))).status, 401, 'tampered claims');
+    assert.deepEqual(await writeBacks(), []);
+  });
+
+  it('refuses a site that has been unpaired', async () => {
+    await pair(false);
+    assert.equal((await call(tick())).status, 401);
+  });
+
+  it('refuses a missing header, a GET and an oversized body', async () => {
+    const { deps: d } = deps();
+    const none = await handleRemote({ method: 'POST', authorization: undefined, rawBody: Buffer.from('{}') }, keys(), d);
+    assert.equal(none.status, 401);
+    assert.equal((await call(tick(), fit(), 'GET')).status, 405);
+    const big = await handleRemote(
+      { method: 'POST', authorization: `Bearer ${fit()}`, rawBody: Buffer.alloc(17 * 1024, 'a') },
+      keys(),
+      d,
+    );
+    assert.equal(big.status, 413);
+  });
+
+  it('refuses a body outside the contract, logging no content', async () => {
+    const out = await call(tick({ comment: 'Patient called back' }));
+    assert.equal(out.status, 400);
+    assert.ok(out.logs.every((l) => !l.includes('Patient')));
+    assert.deepEqual(await writeBacks(), []);
+  });
+
+  it('never lets an older tick undo a newer one', async () => {
+    await call(tick({ done: true, doneCount: 2, at: '2026-12-18T11:05:00.000Z' }));
+    await call(tick({ done: false, doneCount: 1, at: '2026-12-18T11:00:00.000Z' }));
+    const [doc] = await writeBacks();
+    assert.equal(doc.doneCount, 2);
+    assert.deepEqual(doc.steps, { 'notify-county': { done: true, at: '2026-12-18T11:05:00.000Z' } });
+  });
+
+  it('keeps each step, and the counts from the newest tick', async () => {
+    await call(tick({ at: '2026-12-18T11:00:00.000Z' }));
+    await call(tick({ stepKey: 'line-list', doneCount: 2, at: '2026-12-18T11:02:00.000Z' }));
+    const [doc] = await writeBacks();
+    assert.equal(doc.doneCount, 2);
+    assert.deepEqual(Object.keys(doc.steps as object).sort(), ['line-list', 'notify-county']);
+  });
+
+  it('stores the newest QA outcome', async () => {
+    await call({ op: 'qa.outcome', caseRef: CASE, outcome: 'PrereadMissed', at: '2026-12-18T11:05:00.000Z' });
+    await call({ op: 'qa.outcome', caseRef: CASE, outcome: 'NoActionNeeded', at: '2026-12-18T11:00:00.000Z' });
+    const [doc] = await writeBacks();
+    assert.equal(doc.id, `${CASE}__demo`);
+    assert.equal(doc.outcome, 'PrereadMissed');
+  });
+
+  it('answers a service reply 202 and stores nothing', async () => {
+    const out = await call({ op: 'service.reply', requestRef: 'req_0123456789abcdef', at: '2026-12-18T11:00:00.000Z' });
+    assert.equal(out.status, 202);
+    assert.deepEqual(await writeBacks(), []);
+  });
+});
+
+describe('parseWriteBack', () => {
+  it('accepts exactly the contract shapes', () => {
+    assert.ok(parseWriteBack(tick()));
+    const bad: unknown[] = [
+      null,
+      [],
+      { op: 'case.close', caseRef: CASE },
+      tick({ alertRef: 'alert_XYZ' }),
+      tick({ stepKey: 'Notify County' }),
+      tick({ doneCount: 9 }),
+      tick({ total: 0, doneCount: 0 }),
+      tick({ doneCount: 1.5 }),
+      tick({ at: 'yesterday' }),
+      tick({ done: 'yes' }),
+      { op: 'qa.outcome', caseRef: CASE, outcome: 'Reopen', at: '2026-12-18T11:00:00.000Z' },
+      { op: 'qa.outcome', caseRef: ALERT, outcome: 'PrereadMissed', at: '2026-12-18T11:00:00.000Z' },
+      { op: 'service.reply', requestRef: 'req_0123456789abcdef', at: '2026-12-18T11:00:00.000Z', text: 'hi' },
+    ];
+    for (const b of bad) assert.equal(parseWriteBack(b), null, JSON.stringify(b));
+  });
+});

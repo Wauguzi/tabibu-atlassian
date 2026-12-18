@@ -356,6 +356,18 @@ seed-cases-emulator:
 		  SEED_EMAIL_TEMPLATE="$(SEED_EMAIL_TEMPLATE)" SEED_FROM="$(SEED_FROM)" SEED_CASES_TAG="$(SEED_CASES_TAG)" \
 		  ./node_modules/.bin/ts-node src/seed-cases.ts
 
+# Pairs this project with one Atlassian site (Connect Tabibu on the admin page shows the URL and
+# a secret once). The secret is read with echo off and piped in, never passed as an argument.
+atlassian-pair:
+		@test "$(CONFIRM)" = "$(PROJECT)" || { echo "usage: make atlassian-pair CONFIRM=$(PROJECT) SITE=<name> URL=<web trigger URL> CLOUD=<cloud id>"; exit 1; }
+		@printf 'Pairing secret from Connect Tabibu: '; read -rs secret; echo; \
+		  cd functions && printf '%s' "$$secret" | SEED_CONFIRM=$(CONFIRM) \
+		  ./node_modules/.bin/ts-node scripts/atlassian-pair.ts "$(SITE)" "$(URL)" "$(CLOUD)"
+
+atlassian-unpair:
+		@test "$(CONFIRM)" = "$(PROJECT)" || { echo "usage: make atlassian-unpair CONFIRM=$(PROJECT) SITE=<name>"; exit 1; }
+		cd functions && SEED_CONFIRM=$(CONFIRM) ./node_modules/.bin/ts-node scripts/atlassian-pair.ts "$(SITE)" --unpair < /dev/null
+
 # Read-only: every seeded demo case matches its expected stage, slides, accession and pre-read.
 # Against the live project CONFIRM must name it; against an emulator it is not needed.
 # e.g. make check-demo CONFIRM=tabibu-atlassian SEED_CASES_TAG=…
@@ -413,7 +425,7 @@ deploy-storage:
 deploy-hosting:
 		$(FIREBASE) deploy --only hosting --project $(PROJECT)
 
-.PHONY: adb icons splash gen gen-watch l10n fmt commas analyze bloc-lint spell forge-check licenses secrets \
+.PHONY: atlassian-pair atlassian-unpair adb icons splash gen gen-watch l10n fmt commas analyze bloc-lint spell forge-check licenses secrets \
 	apk apk-release dev-apk aab aab-release base64 ipa web-release sha1 rdr rpr run-dev run-web \
 	clean-pods ios-deps pods pods-clean pods-no-update pods-no-cdn fastlane-setup app-check-token app-check-token-copy meta-key-add keys-check muse app-check-defines app-check-defines-clean pods-ios-target facilities lab-tests alerts-data test test-randomize test-watch coverage \
 	emulators rules-test functions-test seed-password seed-emulator seed-live seed-directory seed-cases seed-cases-emulator verify-practitioner \

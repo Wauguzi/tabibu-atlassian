@@ -60,6 +60,8 @@ rules_version = '2';
 //   alertSignals/{s}, alerts/{a}         working alert records (approver read)
 //   publicAlerts/{a}                     reader-facing notice (synthetic: demo)
 //   publicAlerts/{a}/doctor/brief        clinician brief
+//   atlassianInstallations/{i}           paired Atlassian sites (server-only)
+//   atlassianWriteBacks/{w}              checklist progress, QA outcomes (server-only)
 //
 // ── 3. ACTOR MODEL ──────────────────────────────────────────────────────────
 //
@@ -694,6 +696,9 @@ service cloud.firestore {
     match /linkJobs/{id} { allow read, write: if false; }
     match /transcriptions/{id} { allow read, write: if false; }
     match /demoAccounts/{id} { allow read, write: if false; }
+    // The Atlassian bridge: a paired site's web trigger URL and secret, and what came back.
+    match /atlassianInstallations/{id} { allow read, write: if false; }
+    match /atlassianWriteBacks/{id} { allow read, write: if false; }
 
     match /modelSignals/{day} {
       allow read: if signedIn() && isAdmin();

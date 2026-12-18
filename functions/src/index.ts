@@ -5,7 +5,7 @@
  * callables bind a secret, and no function binds a model key.
  */
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { onCall } from 'firebase-functions/v2/https';
+import { onCall, onRequest } from 'firebase-functions/v2/https';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
@@ -41,6 +41,12 @@ import {
   requestAppointmentHandler,
   respondToAppointmentHandler,
 } from './appointments';
+import {
+  onCaseWrittenForAtlassian,
+  onPublicAlertWrittenForAtlassian,
+  type PublishDeps,
+} from './atlassian-publish';
+import { handleRemote, JWKS_URL, KeySet } from './atlassian-remote';
 import { Deps as DomainDeps } from './case-support';
 import { callerOf, type Caller } from './common';
 import {
@@ -460,5 +466,66 @@ export const aggregateModelSignals = onSchedule(
   { schedule: '10 0 * * *', timeZone: 'Africa/Nairobi' },
   async () => {
     await aggregateModelSignalsHandler(await alertDeps());
+  },
+);
+
+// --- The Atlassian bridge --------------------------------------------------------------------
+
+// Keys the opaque case and alert refs; without it nothing is sent (atlassian-publish.ts).
+const atlassianRefKey = defineSecret('ATLASSIAN_REF_KEY');
+
+function publishDeps(): PublishDeps {
+  return {
+    db: getFirestore(),
+    refKey: atlassianRefKey.value(),
+    synthetic: process.env.ALERTS_SYNTHETIC === 'true',
+    fetch: (url, init) => fetch(url, init),
+    now: () => new Date(),
+    log: (line) => logger.warn(line),
+  };
+}
+
+// Separate from onCaseWritten, so a slow Atlassian site never delays the case's own work.
+export const atlassianOnCaseWritten = onDocumentWritten(
+  { document: 'cases/{caseUid}', retry: true, timeoutSeconds: 60, secrets: [atlassianRefKey] },
+  async (event) => {
+    await onCaseWrittenForAtlassian(
+      publishDeps(),
+      event.params.caseUid,
+      event.data?.before.data(),
+      event.data?.after.data(),
+    );
+  },
+);
+
+export const atlassianOnPublicAlertWritten = onDocumentWritten(
+  { document: 'publicAlerts/{alertUid}', retry: true, timeoutSeconds: 60, secrets: [atlassianRefKey] },
+  async (event) => {
+    await onPublicAlertWrittenForAtlassian(
+      publishDeps(),
+      event.params.alertUid,
+      event.data?.before.data(),
+      event.data?.after.data(),
+    );
+  },
+);
+
+// Atlassian's signing keys, kept warm across requests on one instance.
+const forgeKeys = new KeySet(async () => {
+  const res = await fetch(JWKS_URL, { signal: AbortSignal.timeout(5_000) });
+  if (!res.ok) throw new Error(`jwks ${res.status}`);
+  return res.json();
+});
+
+// Forge's write-back door; it checks the Forge Invocation Token itself, so it stays public.
+export const atlassianRemote = onRequest(
+  { timeoutSeconds: 30, maxInstances: 5, invoker: 'public' },
+  async (req, res) => {
+    const out = await handleRemote(
+      { method: req.method, authorization: req.get('authorization'), rawBody: req.rawBody },
+      forgeKeys,
+      { db: getFirestore(), now: () => new Date(), log: (line) => logger.warn(line) },
+    );
+    res.status(out.status).json(out.body);
   },
 );
