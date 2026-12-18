@@ -67,7 +67,7 @@ dependencies:
   shared_preferences: ^2.5.6
   test_api: any
   url_launcher: ^6.3.3
-  uuid: ^4.6.0
+  uuid: ^4.7.0
   vibration: ^3.2.1
 
 dev_dependencies:
