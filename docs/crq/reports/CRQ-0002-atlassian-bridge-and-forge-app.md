@@ -54,6 +54,8 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
 - **The issue panel** shows a mirrored item's type, a timeline of stage labels and the last
   update, never its reference. It looks stage labels up by own key only, since an issue property
   can be edited by anyone with edit rights.
+  It ends with "Open this case in the Tabibu app." as text, not a link: the web build is not part
+  of this entry, so a link would land on a page that does not work.
 
 ### 1.3 The Outbreak coordinator (Rovo)
 
@@ -132,7 +134,7 @@ functions.
 | `make spell` | Pass — 1,181 files, 0 issues |
 | Red proofs | The draft's `status`, the escaping, the demo marker, the heading parser, the app-assignee release and the stage lookup each fail a test when broken |
 | Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident |
-| Certification | Open: the bridge is not yet deployed or paired on the live project |
+| Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app is still to run |
 
 ## 8. Approval
 
@@ -149,8 +151,6 @@ functions.
 
 Open until each is done:
 
-- The issue panel's **Open in Tabibu** link points at the web build, which is not part of this
-  entry; it needs a destination that works.
 - In Rovo chat the coordinator is listed twice, likely once per product it is installed in.
 
 ## 10. Related records

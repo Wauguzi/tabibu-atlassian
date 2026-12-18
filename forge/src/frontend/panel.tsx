@@ -1,8 +1,8 @@
-import ForgeReconciler, { Heading, Inline, Link, Lozenge, Spinner, Stack, Text } from '@forge/react';
+import ForgeReconciler, { Heading, Inline, Lozenge, Spinner, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import React, { useEffect, useState } from 'react';
 
-import { TABIBU_WEB_URL, lastUpdateText, panelCopy } from './panel-copy';
+import { lastUpdateText, panelCopy } from './panel-copy';
 import { panelView, type PanelView } from './panel-view';
 
 type GetPanelResponse = { ok: true; property: unknown } | { ok: false };
@@ -57,9 +57,7 @@ function Panel() {
         <Text>{panelCopy.emptyTimeline}</Text>
       )}
       <Text color="color.text.subtle">{lastUpdateText(view.updated)}</Text>
-      <Link href={TABIBU_WEB_URL}>
-        {panelCopy.openInTabibu}
-      </Link>
+      <Text>{panelCopy.openInApp}</Text>
     </Stack>
   );
 }
