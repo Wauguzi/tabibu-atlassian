@@ -1,0 +1,132 @@
+app:
+  id: ari:cloud:ecosystem::app/2a1a9617-664e-46ee-b72c-4f85d913aaa8
+  runtime:
+    name: nodejs24.x
+modules:
+  rovo:agent:
+    - key: outbreak-coordinator
+      name: Outbreak coordinator
+      description: Helps a county team run an IDSR outbreak response tracked in Tabibu Outbreaks. Reads the response and saves situation reports as Confluence drafts for a person to review and publish.
+      prompt: resource:prompts;outbreak-coordinator.txt
+      conversationStarters:
+        - What's open in this response?
+        - Which IDSR steps are still open?
+        - Draft today's situation report
+      actions:
+        - get-incident-context
+        - get-idsr-guidance
+        - draft-situation-report
+  action:
+    - key: get-incident-context
+      name: Get outbreak response context
+      function: rovo-incident
+      actionVerb: GET
+      description: Reads a Tabibu outbreak response (disease, county, week, alert text, IDSR checklist progress and mirrored updates). With no key, lists the open responses.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The outbreak response work item key, for example TOUT-1. Leave empty to list the open responses.
+    - key: get-idsr-guidance
+      name: Get IDSR response guidance
+      function: rovo-guidance
+      actionVerb: GET
+      description: Returns the IDSR response steps in order, each with its section of the WHO AFRO IDSR Technical Guidelines, Booklet Three, and a link.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: false
+          description: Optional; the guidance is returned whole.
+    - key: draft-situation-report
+      name: Save a situation report draft
+      function: rovo-draft-report
+      actionVerb: CREATE
+      description: Saves a situation report for a Tabibu outbreak response as an unpublished Confluence draft labelled as Rovo-drafted. Never publishes.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The outbreak response work item key, for example TOUT-1.
+        title:
+          title: Title
+          type: string
+          required: true
+          description: The report title.
+        content:
+          title: Report text
+          type: string
+          required: true
+          description: The report in plain text, with blank lines between paragraphs, "- " bullets and "## " headings.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: The space to save the draft in. Defaults to TABIBU.
+  jira:adminPage:
+    - key: tabibu-admin
+      resource: admin
+      resolver: { function: resolver }
+      render: native
+      title: Tabibu
+  jira:issuePanel:
+    - key: tabibu-panel
+      resource: panel
+      resolver: { function: resolver }
+      render: native
+      title: Tabibu
+      icon: resource:icons;tabibu.svg
+  webtrigger:
+    - key: firebase-events
+      function: on-event
+      urlFormat: v2
+      response: { type: dynamic }
+  consumer:
+    - key: demo-county-consumer
+      queue: demo-county
+      function: on-demo-step
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: on-event
+      handler: index.onEvent
+    - key: on-demo-step
+      handler: index.onDemoStep
+    - key: rovo-incident
+      handler: index.rovoGetIncidentContext
+    - key: rovo-guidance
+      handler: index.rovoGetIdsrGuidance
+    - key: rovo-draft-report
+      handler: index.rovoDraftSituationReport
+resources:
+  - key: admin
+    path: src/frontend/admin.tsx
+  - key: panel
+    path: src/frontend/panel.tsx
+  - key: icons
+    path: static/icons
+  - key: prompts
+    path: prompts
+remotes:
+  - key: tabibu
+    baseUrl: https://europe-west1-tabibu-atlassian.cloudfunctions.net
+    operations: [ fetch ]
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:page:confluence
+    - read:space:confluence
+    - write:page:confluence
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - remote: tabibu

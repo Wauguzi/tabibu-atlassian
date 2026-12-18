@@ -1,0 +1,26 @@
+[
+  {
+    "id": "9f7bb988-3a72-42f5-8f8c-2991403db489",
+    "name": "Basic panel for immunohistochemical testing for the diagnosis of cancer",
+    "type": "Histopathology and Cytology",
+    "turnaroundHours": 120
+  },
+  {
+    "id": "9f7bb988-7068-4bc4-a7c5-08c690da9482",
+    "name": "Blood smear for light microscopy for malaria",
+    "type": "Parasitology",
+    "turnaroundHours": 72
+  },
+  {
+    "id": "9f7bb98a-1df9-4730-88b6-2226ffced0a0",
+    "name": "Histopathology examination",
+    "type": "Histopathology and Cytology",
+    "turnaroundHours": 120
+  },
+  {
+    "id": "9f7bb98a-7d8c-4d92-93b0-9b451e0b0b64",
+    "name": "Immunohistochemistry (IHC)",
+    "type": "Histopathology and Cytology",
+    "turnaroundHours": 120
+  }
+]

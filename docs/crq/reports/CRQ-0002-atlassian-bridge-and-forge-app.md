@@ -1,0 +1,158 @@
+# Change Request (CRQ) — Tabibu
+
+| Field | Value |
+|---|---|
+| CRQ number | CRQ-0002 |
+| Title | The Atlassian bridge, the Forge app and the Outbreak coordinator |
+| Requested by | Theo — CTO |
+| Date raised | 2026-11-29 |
+| Date implemented | In progress, from 2026-12-18 |
+| Priority | P2 High — see [`mobile_workflow.md` §7](../../workflow/reports/mobile_workflow.md#7-escalation--severity) |
+| Change type | Normal |
+| Commit(s) / PR | `feat/atlassian-bridge`, in batches; this record grows with each |
+
+## 1. Description of change
+
+Tabibu brings the work around the care into Atlassian: the lab's queue into Jira, the county's
+outbreak response into Jira with its IDSR checklist, and the patient services desk into Jira
+Service Management, with Rovo agents that read that work and write drafts a person reviews. The
+clinical record stays in Firebase; Atlassian mirrors stages and never changes them.
+
+### 1.1 The bridge in Cloud Functions
+
+- **One serializer decides what leaves Firebase.** `functions/src/atlassian-events.ts` builds each
+  event field by field from an allowlist, then checks the result against the allowlist again, so a
+  new field on a case or an alert cannot ride along. A case is an opaque reference (`case_` and 16
+  hex characters, a keyed hash), never an accession or a name. Its test sets every identifier on
+  the source record and asserts none appears in any event's JSON.
+- **Events are signed.** Each body carries `v1=` HMAC-SHA256 over the timestamp and body, with a
+  300-second window; web trigger URLs are public, so the signature is what proves the sender.
+- **Forge calls back through one function.** `atlassianRemote` verifies the Forge Invocation
+  Token (RS256 against Atlassian's JWKS, issuer `forge/invocation-token`, audience the app id) and
+  maps the site's cloud id to its pairing before it accepts a write-back.
+- **Pairing is an operator step.** `make atlassian-pair` reads the secret with echo off and pipes
+  it in, so it never sits in shell history or a process list.
+- **The rules give clients nothing.** `atlassianInstallations` and `atlassianWriteBacks` are
+  server-only, and a rules test proves every client read and write is denied.
+
+### 1.2 The Forge app
+
+- **Set up runs as the app.** The admin page asks Jira, as the app, whether the viewer holds the
+  global Administer permission (`POST /rest/api/3/permissions/check`), and Set up creates or
+  reuses the three spaces as the app. Running both as the user made every click ask for consent
+  again, a loop a judge would not get past.
+- **The lab space uses the project management template.** The task tracking template has no In
+  Progress status, so a lab item could never leave To Do; Set up now creates TLAB from
+  `jira-core-simplified-project-management`.
+- **The app releases what a workflow assigns to it.** That template assigns an item to whoever
+  moves it, which here is the app. After a move, an item assigned to an app account is unassigned;
+  one a person has picked up keeps its assignee.
+- **The demo county** pushes one chain of synthetic events per stream (the Forge queue is
+  unordered), behind a five-minute lock so a second click cannot interleave a run.
+- **The issue panel** shows a mirrored item's type, a timeline of stage labels and the last
+  update, never its reference. It looks stage labels up by own key only, since an issue property
+  can be edited by anyone with edit rights.
+
+### 1.3 The Outbreak coordinator (Rovo)
+
+- **It acts as the person chatting.** Its three actions call Jira and Confluence `asUser`, so it
+  sees only what that person can see. It is not offered in a work item's Agents list (that is for
+  remote agents); it runs from Rovo chat.
+- **Its one write is an unpublished draft.** `draft-situation-report` reads the incident first
+  (it must carry `tabibu-outbreak`), then creates a Confluence page with `status: draft`, a
+  `[Rovo draft]` title prefix, an info banner ("Drafted by Rovo … Not reviewed: a person checks
+  every statement and publishes this page") and the `rovo-draft` label. Publishing is a person's
+  click.
+- **Two people-gates.** The prompt shows the draft and asks before saving; Rovo then shows its own
+  confirmation card for the CREATE action.
+- **The code, not the model, marks demo data.** If the incident carries `tabibu-demo`, the banner
+  starts "Demo data, not a real event." and the page gets the `tabibu-demo` label. A live test
+  showed the model can drop the alert's demo wording, so it is not trusted to keep it.
+- **The model shapes text, never markup.** Its plain text becomes headings, paragraphs and lists,
+  with every character escaped, so it cannot inject a macro, a link or script.
+- **The prompt forbids invented numbers.** A live draft added a "Total cases" line the incident
+  never stated and reworded checklist steps; the prompt now requires counts with their own labels,
+  checklist wording, and "None yet" when no step is done.
+
+## 2. Business justification
+
+The Codegeist entry is Tabibu in Atlassian:
+the people around the care work in the tools they already use, and Rovo saves them the writing,
+while nothing clinical leaves Firebase.
+
+## 3. Scope
+
+**In scope:** the serializer, signed publishing, the remote endpoint and pairing (§1.1); the Forge
+app's admin page, mirror, demo county and issue panel (§1.2); the Outbreak coordinator (§1.3).
+
+**Explicitly out of scope, for now:** the Lab QA analyst and Patient services triage agents,
+Forge triggers that write checklist progress back, and the app's checklist timeline. Each is added
+to this record as it lands. A Teamwork Graph connector is out for good: its terms forbid regulated
+health data.
+
+## 4. Impact assessment
+
+| Area | Impact | Notes |
+|---|---|---|
+| Data model (Firestore, Hive) | Additive | `atlassianInstallations`, `atlassianWriteBacks`; no Hive change |
+| Roles & case scoping | None | Server-only collections; no client path reaches them |
+| Clinical safety | Guarded | Rovo writes drafts only; the alert text that reaches Jira is the approved text |
+| AI service (prompts, models, thresholds) | New prompt | `forge/prompts/outbreak-coordinator.txt`; no Tabibu model or threshold changed |
+| Security (rules, App Check, RASP, secrets) | Affected | HMAC-signed events, FIT-verified remote, server-only rules; secrets never in the repository |
+| Data protection (PHI, de-identification, model endpoints) | High, controlled | Only allowlisted, non-identifying fields leave; tested against a record with every identifier set |
+| Design system / UI consistency | Atlassian's | UI Kit components, so the screens read as Atlassian's own |
+| Localisation (en, sw) | Alerts bilingual | The approved alert keeps its Kiswahili text; the agent answers in Swahili when written to in Swahili |
+| Existing data | None | New collections only |
+
+## 5. Risk & rollback plan
+
+**Risk level:** High, for the data boundary.
+
+**Rollback plan:** unpair a site with `make atlassian-unpair`, which stops every event to it at
+once; uninstall the Forge app from the site; revert the batch commits and redeploy the rules and
+functions.
+
+## 6. Implementation plan
+
+1. The serializer, publishing, remote endpoint, pairing and rules, with their tests.
+2. The Forge app: admin page, Set up, the mirror, the demo county, the issue panel.
+3. The Outbreak coordinator, tried live on the demo site before it was committed.
+4. To come: the other two agents, the write-back triggers, the checklist timeline, the deploy and
+   pairing on the live project.
+
+## 7. Testing & verification evidence
+
+| Check | Result |
+|---|---|
+| `make functions-test` | Pass — lint, build and 731 emulator tests |
+| Rules tests | Pass — 252 |
+| `make forge-check` | Pass — typecheck, lint, 141 tests, `forge lint` |
+| `make spell` | Pass — 1,181 files, 0 issues |
+| Red proofs | The draft's `status`, the escaping, the demo marker, the heading parser, the app-assignee release and the stage lookup each fail a test when broken |
+| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident |
+| Certification | Open: the bridge is not yet deployed or paired on the live project |
+
+## 8. Approval
+
+| Role | Required when | Name | Date | Decision |
+|---|---|---|---|---|
+| Author | Always | Theo | 2026-12-19 | — |
+| Engineering reviewer | Always, on the pull request | Greptile, on the pull request | — | Open |
+| Clinical Reviewer | §4 flags clinical-safety impact or changes clinical wording | Covered by CTO | 2026-12-19 | Approved: drafts only, two people-gates, demo marked in code |
+| Security Analyst | §4 flags security impact | Covered by CTO | 2026-12-19 | Approved: signed in both directions, server-only rules |
+| Compliance Officer | §4 flags data protection impact | Covered by CTO | 2026-12-19 | Approved: allowlist serializer with its identifier test |
+| Lead Designer | §4 flags design-system impact | N/A | — | — |
+
+## 9. Post-implementation review
+
+Open until each is done:
+
+- The issue panel's **Open in Tabibu** link points at the web build, which is not part of this
+  entry; it needs a destination that works.
+- In Rovo chat the coordinator is listed twice, likely once per product it is installed in.
+
+## 10. Related records
+
+- Architecture/design references: [architecture](../../architecture/reports/mobile_architecture.md), [threat model](../../security/reports/firebase_and_ai_service_threat_model.md)
+- Baseline: [CRQ-0001](./CRQ-0001-baseline.md)
+- Related Incident Report(s): none

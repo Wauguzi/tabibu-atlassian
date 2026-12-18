@@ -1,0 +1,8 @@
+[
+  { "category": "ResultLate", "text": "It has been more than a week since my sample was taken and I have not heard anything. Can someone check where my result is?" },
+  { "category": "ResultLate", "text": "My doctor said the lab would be done by Friday. Is there an update on the timing?" },
+  { "category": "CannotBook", "text": "The app shows no free times for my doctor this week. How can I book a follow-up visit?" },
+  { "category": "CannotBook", "text": "I tried to book a discussion of my result but the booking did not go through." },
+  { "category": "Feedback", "text": "The reception team at the clinic was very helpful today. Thank you." },
+  { "category": "AccountHelp", "text": "I changed my phone number and cannot sign in any more. Please help me get back into my account." }
+]
