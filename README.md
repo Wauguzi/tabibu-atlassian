@@ -4,6 +4,8 @@
 
 # Tabibu
 
+<sub><b>for Atlassian</b> · Jira · Jira Service Management · Confluence · Rovo · built on Forge</sub>
+
 ![coverage][coverage_badge]
 [![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
 [![License: MIT][license_badge]][license_link]
@@ -26,11 +28,13 @@ wait of about 14 days for a result, with none inside the five days they call sug
 is only one stretch of that wait. The others are the order, the hand-off to a pathologist, the
 report and its explanation, and those are the ones software can shorten.
 
-Tabibu is my answer. It connects patients, doctors and
-pathologists in Nairobi, in English and Kiswahili, and one record carries a person from booking to
-result. AI prepares the pathologist's first read, the plain-language explanation and an outbreak
-alert draft. A qualified person always decides: the pathologist signs, the doctor approves what the
-patient reads, and an approver releases an alert.
+Tabibu is my answer. It connects patients, doctors and pathologists in Nairobi, in English and
+Kiswahili, and this Forge app brings the work around the care (the lab's queue, a county's
+outbreak response and the patient services desk) into Jira, Jira Service Management and
+Confluence, where three Rovo agents write the first draft. AI also prepares the pathologist's first
+read, the plain-language explanation and an outbreak alert draft. A qualified person always
+decides: the pathologist signs, the doctor approves what the patient reads, an approver releases
+an alert, and a person publishes what Rovo drafts.
 
 **What I claim, and what I do not.** I claim the path: one order that becomes one case, a pathologist
 who gets a pre-read to check instead of a blank page, and a patient who reads a signed result only
@@ -38,18 +42,56 @@ once their doctor has talked it through. I do not claim the AI reads slides well
 shown as a prompt, its confidence is capped at Low, and nothing reaches a person without a human
 decision.
 
-### The story in five beats
+## Tabibu in Atlassian
+
+![Tabibu architecture: the app, Firebase, the allowlist boundary, Forge and the Rovo agents](docs/images/readme/architecture.svg)
+
+*Everything clinical stays in Firebase. Only references, stages and counts cross, signed.*
+
+The same work also lives on a lab's Atlassian site. A Forge app mirrors Firebase events
+into three spaces: Tabibu Lab for the case queue, Tabibu Outbreaks for a county's
+incident response, and Tabibu Patient Services, a service desk for the requests the demo
+county raises today. Rovo agents read those spaces as the person chatting and draft for a
+person to check: the outbreak coordinator drafts a situation report, the Lab QA
+analyst drafts a quality review, and Patient services triage suggests a reply as an
+internal comment that a staff member reads before writing to the patient. A demo county
+fills the spaces with synthetic cases, alerts and requests, so the whole loop can be walked
+through without any real record.
+
+| Space | Product | What it holds | Rovo agent | What the agent drafts | Who decides |
+|---|---|---|---|---|---|
+| Tabibu Lab | Jira | The case queue, mirrored from case stages, plus a QA item when a pre-read disagrees with the signed report | Lab QA analyst | A quality review, as an unpublished Confluence page | The pathologist signs in Tabibu; a person publishes the review |
+| Tabibu Outbreaks | Jira | One incident per released alert, with the response steps as sub-tasks | Outbreak coordinator | A situation report, as an unpublished Confluence page | The approver releases the alert in Tabibu; the county team ticks steps in Jira; a person publishes the report |
+| Tabibu Patient Services | Jira Service Management | Patient requests under fixed templates, each under its own request type | Patient services triage | A suggested reply, as an internal comment | A staff member reads the suggestion and writes the reply |
+
+When the county team ticks a response step on an incident in Jira, the approving doctor's
+Alert sent screen in Tabibu updates live, carrying counts only.
+
+Install the app on the site, open its Tabibu admin page and run Set up, then start the
+demo county from the same page. To let real events in, connect the site from the admin
+page and pair it with `make atlassian-pair`, which stores the site's secret server-side
+from a hidden prompt. Before you push the app, run `make forge-check` from the
+repository root: it lints, tests and runs the Forge linter over `forge/`.
+
+What crosses is shapes, not stories. Signed events carry keyed references, stages,
+times and the approved alert text, and nothing patient-identifiable or clinical ever
+leaves Firebase. The full picture, the envelope, the allowlist and the pairing, is in
+the [Atlassian bridge](docs/architecture/reports/atlassian_bridge.md).
+
+## The story in five beats
 
 The app walks one path, one role at a time. Sign in with the accounts under
 [Trying it](#trying-it) and follow along.
 
-| Beat | Who | What to watch for |
-|---|---|---|
-| 1. A question | Patient | Books a doctor near them and types or says what is wrong; the doctor receives it in two languages |
-| 2. An order | Doctor | Accepts, orders a test, and asks a pathologist; the AI risk check advises and never clears |
-| 3. The read | Pathologist | A desk of cases, a pre-read labelled as AI, scored by the pathologist before they write a word, then signed |
-| 4. The news | Doctor, then patient | The doctor discusses the result and approves the explanation; only then does the patient see it, in Kiswahili if they choose |
-| 5. The county | Approver | A confirmed finding becomes an anonymous count; an alert draft waits for a person to release it |
+| Beat | Who | What to watch for | In Atlassian |
+|---|---|---|---|
+| 1. A question | Patient | Books a doctor near them and types or says what is wrong; the doctor receives it in two languages | — |
+| 2. An order | Doctor | Accepts, orders a test, and asks a pathologist; the AI risk check advises and never clears | — |
+| 3. The read | Pathologist | A desk of cases, a pre-read labelled as AI, scored by the pathologist before they write a word, then signed | The case moves in Tabibu Lab; a disagreement with the pre-read opens a QA item |
+| 4. The news | Doctor, then patient | The doctor discusses the result and approves the explanation; only then does the patient see it, in Kiswahili if they choose | — |
+| 5. The county | Approver | A confirmed finding becomes an anonymous count; an alert draft waits for a person to release it | An incident with eleven IDSR steps in Tabibu Outbreaks; the coordinator drafts the situation report |
+
+Requests on the patient services desk come from the demo county today.
 
 
 **Why beat 5 matters most.** The same scarcity shapes outbreaks. When confirming a disease depends on a
@@ -92,7 +134,7 @@ model key. The AI runs in three places:
 > approver releases an alert. The [AI service](docs/architecture/reports/ai_preread_service.md)
 > says what each job sees and does.
 
-## How it works
+## Inside the app
 
 Each step is a Firestore write that a Cloud Function checks, and each step notifies the next
 person. The order **is** the case, so one record carries a patient from booking to result.
@@ -167,31 +209,6 @@ The details are in the [architecture](docs/architecture/reports/mobile_architect
 [outbreak alert engine](docs/architecture/reports/outbreak_alert_engine.md) and the
 [threat model](docs/security/reports/firebase_and_ai_service_threat_model.md). The
 architecture's §16 says what is live and what is not.
-
-## Tabibu in Atlassian
-
-The same work also lives on a lab's Atlassian site. A Forge app mirrors Firebase events
-into three spaces: Tabibu Lab for the case queue, Tabibu Outbreaks for a county's
-incident response, and Tabibu Patient Services, a service desk for the requests a
-patient raises. Rovo agents read those spaces as the person chatting and draft for a
-person to check: the outbreak coordinator drafts a situation report, the Lab QA
-analyst drafts a quality review, and Patient services triage suggests a reply as an
-internal comment that a staff member reads before writing to the patient. When the county
-team ticks a response step on an incident, the count goes back to Tabibu, and the doctor who
-approved the alert sees the checklist on the Alert sent screen, updating live as steps are
-ticked. A demo county fills the spaces with synthetic cases,
-alerts and requests, so the whole loop can be walked through without any real record.
-
-Install the app on the site, open its Tabibu admin page and run Set up, then start the
-demo county from the same page. To let real events in, connect the site from the admin
-page and pair it with `make atlassian-pair`, which stores the site's secret server-side
-from a hidden prompt. Before you push the app, run `make forge-check` from the
-repository root: it lints, tests and runs the Forge linter over `forge/`.
-
-What crosses is shapes, not stories. Signed events carry keyed references, stages,
-times and the approved alert text, and nothing patient-identifiable or clinical ever
-leaves Firebase. The full picture, the envelope, the allowlist and the pairing, is in
-the [Atlassian bridge](docs/architecture/reports/atlassian_bridge.md).
 
 ## Running it
 

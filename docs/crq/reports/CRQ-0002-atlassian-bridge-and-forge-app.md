@@ -252,6 +252,8 @@ functions.
 11. A docs sweep against the code: the bridge report gains its header and change log, and the
     architecture, notifications, outbreak, design and workflow reports, the docs index and the
     README catch up with the fixes above.
+12. Diagrams: an animated architecture in the README and four static loops under
+    `docs/images/submission/`, with the README reordered so the Atlassian section comes first.
 
 ## 7. Testing & verification evidence
 

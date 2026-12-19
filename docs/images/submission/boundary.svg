@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>What stays in Firebase, what reaches Atlassian</title>
+<desc>Only allowlisted shapes cross the boundary; everything patient-identifiable or clinical stays in Firebase.</desc>
+
+<defs>
+<marker id="arrowFlow" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#5FB3AA"/></marker>
+<marker id="arrowGreen" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#4CC38A"/></marker>
+<marker id="arrowAmber" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#E8B04B"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="900" rx="24" fill="#0E1A1F"/>
+
+<text x="64" y="76" font-size="30" fill="#F2F7F6" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">What stays in Firebase, what reaches Atlassian</text>
+<text x="64" y="106" font-size="16" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">One serializer in Cloud Functions decides. Anything outside its allowlist throws before it leaves.</text>
+<rect x="64" y="160" width="560" height="560" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<rect x="84" y="146" width="174.8" height="28" rx="14" fill="#1E6B66"/>
+<text x="171.4" y="165" font-size="14" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" letter-spacing="0.4">STAYS IN FIREBASE</text>
+<rect x="976" y="160" width="560" height="560" rx="14" fill="#0F2236" stroke="#1F6FEB" stroke-width="1.5"/>
+<rect x="996" y="146" width="174.8" height="28" rx="14" fill="#0C66E4"/>
+<text x="1083.4" y="165" font-size="14" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" letter-spacing="0.4">REACHES ATLASSIAN</text>
+<circle cx="88" cy="230" r="3" fill="#E06C6C"/>
+<text x="104" y="236" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Patient names</text>
+<circle cx="88" cy="278" r="3" fill="#E06C6C"/>
+<text x="104" y="284" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Contact details</text>
+<circle cx="88" cy="326" r="3" fill="#E06C6C"/>
+<text x="104" y="332" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Dates of birth</text>
+<circle cx="88" cy="374" r="3" fill="#E06C6C"/>
+<text x="104" y="380" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">National ids</text>
+<circle cx="88" cy="422" r="3" fill="#E06C6C"/>
+<text x="104" y="428" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Addresses</text>
+<circle cx="88" cy="470" r="3" fill="#E06C6C"/>
+<text x="104" y="476" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Clinical notes</text>
+<circle cx="88" cy="518" r="3" fill="#E06C6C"/>
+<text x="104" y="524" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Symptoms</text>
+<circle cx="88" cy="566" r="3" fill="#E06C6C"/>
+<text x="104" y="572" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Findings</text>
+<circle cx="88" cy="614" r="3" fill="#E06C6C"/>
+<text x="104" y="620" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Report text</text>
+<circle cx="88" cy="662" r="3" fill="#E06C6C"/>
+<text x="104" y="668" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Images and slides</text>
+<circle cx="1000" cy="230" r="3" fill="#4CC38A"/>
+<text x="1016" y="236" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Opaque references (case, alert, facility)</text>
+<circle cx="1000" cy="278" r="3" fill="#4CC38A"/>
+<text x="1016" y="284" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Stages and stage history</text>
+<circle cx="1000" cy="326" r="3" fill="#4CC38A"/>
+<text x="1016" y="332" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Counts and the epidemiological week</text>
+<circle cx="1000" cy="374" r="3" fill="#4CC38A"/>
+<text x="1016" y="380" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Times: stage, signed, delivered</text>
+<circle cx="1000" cy="422" r="3" fill="#4CC38A"/>
+<text x="1016" y="428" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">The approved alert text (en + sw)</text>
+<circle cx="1000" cy="470" r="3" fill="#4CC38A"/>
+<text x="1016" y="476" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">The guidance title and its public link</text>
+<circle cx="1000" cy="518" r="3" fill="#4CC38A"/>
+<text x="1016" y="524" font-size="17" fill="#F2F7F6" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Demo request text, fixed categories</text>
+<path id="b_in" d="M624,466 L680,466" fill="none" stroke="#E8B04B" stroke-width="2" marker-end="url(#arrowAmber)"/>
+<path id="b_out" d="M920,466 L976,466" fill="none" stroke="#E8B04B" stroke-width="2" marker-end="url(#arrowAmber)"/>
+<rect x="680" y="420" width="240" height="92" rx="14" fill="#16262C" stroke="#E8B04B" stroke-width="2"/>
+<text x="700" y="454" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Allowlist serializer</text>
+<text x="700" y="476" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">one function</text>
+<text x="700" y="496" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">outside it throws</text>
+<text x="800" y="540" font-size="13" fill="#E8B04B" font-weight="normal" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">anything else throws before it leaves</text>
+<text x="64" y="868" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">One serializer and one allowlist; its test fails on any field outside it.</text>
+</svg>
