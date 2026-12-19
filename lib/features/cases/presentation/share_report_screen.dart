@@ -165,8 +165,7 @@ class _ShareReportScreenState extends State<ShareReportScreen> {
                   ),
                 ),
                 Expanded(
-                  child: RefreshIndicator.adaptive(
-                    color: Theme.of(context).colorScheme.primary,
+                  child: TabibuRefresh(
                     onRefresh: _refresh,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),

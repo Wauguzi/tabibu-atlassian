@@ -95,8 +95,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       body: RoleBackground.patient(
         child: SafeArea(
           bottom: false,
-          child: RefreshIndicator.adaptive(
-            color: Theme.of(context).colorScheme.primary,
+          child: TabibuRefresh(
             onRefresh: _refresh,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),

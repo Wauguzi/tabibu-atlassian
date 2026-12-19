@@ -124,8 +124,7 @@ class _WhoCanSeeScreenState extends State<WhoCanSeeScreen> {
       child: Scaffold(
         body: RoleBackground.patient(
           child: SafeArea(
-            child: RefreshIndicator.adaptive(
-              color: Theme.of(context).colorScheme.primary,
+            child: TabibuRefresh(
               onRefresh: _refresh,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),

@@ -328,8 +328,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               );
             }
           },
-          builder: (context, state) => RefreshIndicator.adaptive(
-            color: Theme.of(context).colorScheme.primary,
+          builder: (context, state) => TabibuRefresh(
             onRefresh: _refresh,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),

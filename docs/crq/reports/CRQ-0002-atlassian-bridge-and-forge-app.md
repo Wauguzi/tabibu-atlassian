@@ -179,6 +179,11 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   own size. `TabibuSpinner` draws the Cupertino indicator on iOS and macOS, as before, and
   elsewhere a 20 dp ring with a 2 dp stroke and round ends; the loading view and the four other
   sites use it, the upload line's at 14 dp to sit level with its caption.
+- **One pull-to-refresh, matched on Android.** The twelve pull-to-refresh screens drew Material's
+  41 dp puck on the canvas colour with a 2.5 dp square-ended arc. `TabibuRefresh` keeps the
+  Cupertino control on iOS and on Android draws a 2 dp round-ended arc on the card surface at
+  elevation 1; the round ends come from a progress-indicator theme scoped to its subtree, so the
+  app theme is unchanged.
 
 ## 2. Business justification
 
@@ -238,9 +243,9 @@ functions.
 | `make functions-test` | Pass — lint, build and 746 emulator tests |
 | `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
 | `make forge-check` | Pass — typecheck, lint, 178 tests, `forge lint` |
-| `make test` | Pass — 3,998 |
-| `make spell` | Pass — 1,185 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, and the spinner's Android stroke each fail a test when broken |
+| `make test` | Pass — 4,016 |
+| `make spell` | Pass — 1,206 files, 0 issues |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, the spinner's Android stroke, and the pull-to-refresh arc each fail a test when broken |
 | Manual run (demo site) | Pass — a checklist step ticked and unticked on TOUT-62, stored as done and then not done with the counts out of eleven; Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
 

@@ -194,8 +194,7 @@ class _MdtScreenState extends State<MdtScreen> {
         body: background(
           child: SafeArea(
             bottom: false,
-            child: RefreshIndicator.adaptive(
-              color: Theme.of(context).colorScheme.primary,
+            child: TabibuRefresh(
               onRefresh: _refresh,
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

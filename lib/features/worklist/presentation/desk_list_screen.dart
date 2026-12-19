@@ -131,7 +131,7 @@ class _DeskListScreenState extends State<DeskListScreen> {
               ),
             ),
             Expanded(
-              child: RefreshIndicator.adaptive(
+              child: TabibuRefresh(
                 onRefresh: _refresh,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
