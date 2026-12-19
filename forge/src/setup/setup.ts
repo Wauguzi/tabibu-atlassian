@@ -262,12 +262,12 @@ async function listRequestTypes(jira: JiraClient, serviceDeskId: string): Promis
 }
 
 function fallbackRequestTypeId(types: readonly RequestTypeInfo[]): string {
-  const byHelp = types.find((type) => type.name.toLowerCase().includes('help'));
   const byGeneral = types.find((type) => {
     const name = type.name.toLowerCase();
     return name.includes('general') || name.includes('question');
   });
-  const chosen = byHelp ?? byGeneral ?? types[0];
+  const byHelp = types.find((type) => type.name.toLowerCase().includes('help'));
+  const chosen = byGeneral ?? byHelp ?? types[0];
   if (!chosen) {
     throw new Error('no request type for TSVC service desk');
   }
@@ -287,6 +287,7 @@ async function ensureRequestTypes(
   jira: JiraClient,
   serviceDeskId: string,
   existing: RequestTypeInfo[],
+  log: (line: string) => void,
 ): Promise<Partial<Record<RequestCategory, string>> | undefined> {
   const map: Partial<Record<RequestCategory, string>> = {};
   let issueTypeId: string | undefined;
@@ -309,6 +310,8 @@ async function ensureRequestTypes(
       { 'X-ExperimentalApi': 'opt-in' },
     );
     if (res.status >= 300) {
+      // The type's name and the status only: the response body is never logged.
+      log(`creating request type "${spec.name}" failed (status ${res.status})`);
       return undefined;
     }
     const createdId: unknown = isRecord(res.body) ? res.body['id'] : undefined;
@@ -321,7 +324,11 @@ async function ensureRequestTypes(
   return map;
 }
 
-export async function setUp(jira: JiraClient, leadAccountId: string): Promise<SetUpResult> {
+export async function setUp(
+  jira: JiraClient,
+  leadAccountId: string,
+  log: (line: string) => void = (line) => console.log(line),
+): Promise<SetUpResult> {
   if (!LEAD_ACCOUNT_ID_PATTERN.test(leadAccountId)) {
     throw new Error('invalid lead account id');
   }
@@ -339,7 +346,7 @@ export async function setUp(jira: JiraClient, leadAccountId: string): Promise<Se
   }
   const serviceDeskId = await serviceDeskIdFor(jira);
   const existingTypes = await listRequestTypes(jira, serviceDeskId);
-  const requestTypeIds = await ensureRequestTypes(jira, serviceDeskId, existingTypes);
+  const requestTypeIds = await ensureRequestTypes(jira, serviceDeskId, existingTypes, log);
   const requestTypeId = fallbackRequestTypeId(existingTypes);
   return {
     lab: { projectKey: 'TLAB' },

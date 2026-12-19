@@ -136,7 +136,10 @@ class FakeJira implements JiraClient {
   private createRequestType(body: unknown): JiraResponse {
     assert.ok(isRecord(body));
     if (this.failRequestTypeCreateStatus !== undefined) {
-      return { status: this.failRequestTypeCreateStatus, body: { errorMessages: ['request type create failed'] } };
+      return {
+        status: this.failRequestTypeCreateStatus,
+        body: { errorMessages: ['request type create failed', 'DO-NOT-LOG-MARKER'] },
+      };
     }
     const id = String(this.nextRequestTypeId);
     this.nextRequestTypeId += 1;
@@ -185,7 +188,7 @@ describe('setUp', () => {
     assert.deepEqual(result.outbreak, { projectKey: 'TOUT', issueType: 'Incident', subtaskType: 'Checklist' });
     assert.deepEqual(result.services, {
       serviceDeskId: '202',
-      requestTypeId: '11',
+      requestTypeId: '12',
       requestTypeIds: { ResultLate: '21', CannotBook: '22', Feedback: '23', AccountHelp: '24' },
       projectKey: 'TSVC',
     });
@@ -267,7 +270,7 @@ describe('setUp', () => {
     assert.deepEqual(second.reused, ['TLAB', 'TOUT', 'TSVC']);
     assert.deepEqual(second.services, {
       serviceDeskId: '202',
-      requestTypeId: '11',
+      requestTypeId: '12',
       requestTypeIds: { ResultLate: '21', CannotBook: '22', Feedback: '23', AccountHelp: '24' },
       projectKey: 'TSVC',
     });
@@ -361,18 +364,62 @@ describe('setUp', () => {
     assert.deepEqual(createdNames, ['Cannot book', 'Account help']);
   });
 
-  it('falls back to the help request type, with no map, when a request type create fails', async () => {
+  it('falls back to the general request type, with no map, when a request type create fails', async () => {
     const fake = new FakeJira();
     fake.failRequestTypeCreateStatus = 403;
     const result = await setUp(fake, LEAD);
     assert.deepEqual(result.created, ['TLAB', 'TOUT', 'TSVC']);
-    assert.deepEqual(result.services, { serviceDeskId: '202', requestTypeId: '11', projectKey: 'TSVC' });
+    assert.deepEqual(result.services, { serviceDeskId: '202', requestTypeId: '12', projectKey: 'TSVC' });
     assert.ok(!('requestTypeIds' in result.services));
     assert.equal(
       fake.calls.filter((call) => call.method === 'POST' && call.path === '/rest/servicedeskapi/servicedesk/202/requesttype')
         .length,
       1,
     );
+  });
+
+  it('logs a failed request type create with its name and status, never the response body', async () => {
+    const fake = new FakeJira();
+    fake.failRequestTypeCreateStatus = 403;
+    const logs: string[] = [];
+    await setUp(fake, LEAD, (line) => logs.push(line));
+    assert.deepEqual(logs, ['creating request type "Result is late" failed (status 403)']);
+    assert.doesNotMatch(logs.join('\n'), /DO-NOT-LOG-MARKER|request type create failed/);
+  });
+
+  it('prefers Ask a question over Get IT help, the help type when no general type exists, then the first type', async () => {
+    const cases: { types: { id: string; name: string }[]; expected: string }[] = [
+      {
+        types: [
+          { id: '11', name: 'Get IT help' },
+          { id: '12', name: 'Ask a question' },
+        ],
+        expected: '12',
+      },
+      {
+        types: [
+          { id: '11', name: 'Get IT help' },
+          { id: '13', name: 'Something else' },
+        ],
+        expected: '11',
+      },
+      {
+        types: [
+          { id: '21', name: 'Alpha' },
+          { id: '22', name: 'Beta' },
+        ],
+        expected: '21',
+      },
+    ];
+    for (const { types, expected } of cases) {
+      const fake = new FakeJira();
+      fake.requestTypes = types;
+      fake.failRequestTypeCreateStatus = 403;
+      const logs: string[] = [];
+      const result = await setUp(fake, LEAD, (line) => logs.push(line));
+      assert.equal(result.services.requestTypeId, expected, JSON.stringify(types));
+      assert.ok(!('requestTypeIds' in result.services));
+    }
   });
 
   it('refuses a bad leadAccountId before any call', async () => {

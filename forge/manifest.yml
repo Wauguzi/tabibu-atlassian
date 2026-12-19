@@ -234,6 +234,8 @@ permissions:
     - manage:jira-configuration
     - read:servicedesk-request
     - write:servicedesk-request
+    - read:requesttype:jira-service-management
+    - write:requesttype:jira-service-management
     - read:confluence-content.all
     - write:confluence-content
     - read:page:confluence
