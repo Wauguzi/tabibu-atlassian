@@ -46,6 +46,12 @@ void main() {
       expect(target('/alerts/a1', doctor), isNull);
     });
 
+    test('a decided alert opens the sent screen for an approver only', () {
+      expect(target('/alerts/a1', approver), '/doctor/alert/a1/sent');
+      expect(target('/alerts/a1', doctor), isNull);
+      expect(target('/alerts/a1', pathologist), isNull);
+    });
+
     test('an alert review opens only for an approver', () {
       expect(target('/alerts/a1/review', approver), '/doctor/alert/a1');
       expect(target('/alerts/a1/review', doctor), isNull);

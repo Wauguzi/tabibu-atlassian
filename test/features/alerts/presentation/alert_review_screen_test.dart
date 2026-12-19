@@ -969,6 +969,29 @@ void main() {
         });
       }
 
+      for (final status in ['Approved', 'Delivered']) {
+        testWidgets('a $status alert lands on the sent screen', (tester) async {
+          mockState(AlertReviewLoadSuccess(current: _alert(status: status)));
+          await pumpScreen(tester);
+          await settleDecision(tester);
+
+          expect(find.text('stub sent a1'), findsOneWidget);
+          expect(find.byType(AlertReviewScreen), findsNothing);
+          expect(find.text(l10n.errorDataNotFound), findsNothing);
+        });
+      }
+
+      testWidgets('a Rejected alert still shows the empty state', (
+        tester,
+      ) async {
+        mockState(AlertReviewLoadSuccess(current: _alert(status: 'Rejected')));
+        await pumpScreen(tester);
+
+        expect(find.byType(AlertReviewScreen), findsOneWidget);
+        expect(find.text('stub sent a1'), findsNothing);
+        expect(find.text(l10n.errorDataNotFound), findsOneWidget);
+      });
+
       testWidgets('an alert missing a draft key cannot be approved', (
         tester,
       ) async {
