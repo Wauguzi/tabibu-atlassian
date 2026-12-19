@@ -168,6 +168,11 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   logging a line for every lab item. It now compares the key's project with the outbreak project
   Set up stored, before any Jira call, and stops silently on any other; the property checks still
   decide what is sent. Closes UAT-ITR-0002 KI-2.
+- **The editor library is pinned past its advisory.** Forge's UI Kit packages pulled in
+  `prosemirror-view` 1.41, under GHSA-c8x8-7fp4-3x9w (an XSS in the editor's paste handling). The
+  app renders no editor, so it was not reachable, but `forge/package.json` now overrides it to
+  1.42.3, the first fixed version. npm's own fix would have downgraded `@forge/react` and
+  `@forge/bridge`, so it was not taken. The lockfile changes only `prosemirror-view`.
 - **A decided alert's links open the Alert sent screen.** "Alert to review" opened the review
   screen, which showed "The requested data was not found." once the alert was approved. An
   approved or delivered alert now replaces that screen with Alert sent, whether the bloc held it on
@@ -252,7 +257,7 @@ functions.
 | `make functions-test` | Pass — lint, build and 746 emulator tests |
 | `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
 | `make forge-check` | Pass — typecheck, lint, 185 tests, `forge lint` |
-| Forge security review | Pass — no confirmed finding on 19 December (FSRT 0; OpenGrep 5 leads, all false positives on triage: the web trigger's HMAC sits in a helper, a queue consumer, local or handle-only module state, and a JQL built from stored config and a 0–14 integer). Open: `prosemirror-view` below 1.42.3 through Forge's UI Kit packages (GHSA-c8x8-7fp4-3x9w, editor paste XSS, no editor in this app) |
+| Forge security review | Pass — no confirmed finding on 19 December (FSRT 0; OpenGrep 5 leads, all false positives on triage: the web trigger's HMAC sits in a helper, a queue consumer, local or handle-only module state, and a JQL built from stored config and a 0–14 integer). `prosemirror-view` below 1.42.3, through Forge's UI Kit packages (GHSA-c8x8-7fp4-3x9w, an editor paste XSS; this app has no editor), is pinned to 1.42.3 with an npm override; `npm audit` on the production dependencies then reports 0 |
 | `make test` | Pass — 4,016 |
 | `make spell` | Pass — 1,206 files, 0 issues |
 | Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the create's retry under the fallback type, the trigger's project filter, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, the spinner's Android stroke, and the pull-to-refresh arc each fail a test when broken |
