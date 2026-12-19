@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,12 +14,15 @@ import 'package:tabibu/core/utils/nairobi_time.dart';
 import 'package:tabibu/core/widgets/widgets.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_event.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_event.dart';
 import 'package:tabibu/features/alerts/data/alert_text_render.dart';
 import 'package:tabibu/features/alerts/data/models/alert_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_text_model.dart';
 import 'package:tabibu/features/alerts/data/models/notifiable_disease_model.dart';
 import 'package:tabibu/features/alerts/presentation/widgets/alert_demo_pill.dart';
 import 'package:tabibu/features/alerts/presentation/widgets/alert_draft_card.dart';
+import 'package:tabibu/features/alerts/presentation/widgets/checklist_progress_section.dart';
 import 'package:tabibu/features/auth/blocs/auth_bloc/auth_bloc.dart';
 import 'package:tabibu/features/auth/data/models/auth_session.dart';
 import 'package:tabibu/gen/assets.gen.dart';
@@ -38,6 +43,7 @@ class AlertSentScreen extends StatefulWidget {
 
 class _AlertSentScreenState extends State<AlertSentScreen> {
   late final bool _canApprove;
+  late final ChecklistProgressBloc _checklistBloc;
 
   late final Future<List<NotifiableDiseaseModel>> _register = _loadRegister();
 
@@ -60,14 +66,39 @@ class _AlertSentScreenState extends State<AlertSentScreen> {
     if (_canApprove && bloc.state.current?.uid != widget.alertUid) {
       bloc.add(AlertReviewOpened(alertUid: widget.alertUid));
     }
+    _checklistBloc = getIt<ChecklistProgressBloc>();
+    if (_canApprove) {
+      _checklistBloc.add(ChecklistProgressRequested(alertUid: widget.alertUid));
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_checklistBloc.close());
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_canApprove) return const SizedBox.shrink();
+    return BlocProvider.value(
+      value: _checklistBloc,
+      child: _SentView(alertUid: widget.alertUid, register: _register),
+    );
+  }
+}
+
+class _SentView extends StatelessWidget {
+  const _SentView({required this.alertUid, required this.register});
+
+  final String alertUid;
+  final Future<List<NotifiableDiseaseModel>> register;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = context.watch<AlertReviewBloc>().state;
-    final alert = state.current?.uid == widget.alertUid ? state.current : null;
+    final alert = state.current?.uid == alertUid ? state.current : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -81,7 +112,7 @@ class _AlertSentScreenState extends State<AlertSentScreen> {
                   crossAxisAlignment: .stretch,
                   children: [
                     Expanded(
-                      child: _Sent(alert: alert, register: _register),
+                      child: _Sent(alert: alert, register: register),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -160,6 +191,8 @@ class _Sent extends StatelessWidget {
             when: when,
           ),
         ),
+        const SizedBox(height: AppSpacing.xlg),
+        ChecklistProgressSection(alertUid: alert.uid),
       ],
     );
   }

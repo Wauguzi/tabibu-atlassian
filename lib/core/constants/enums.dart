@@ -2062,6 +2062,40 @@ enum NotificationTemplate {
       int.tryParse(args['newCount'] ?? '') ?? 1;
 }
 
+/// The IDSR response steps, in checklist order. The value is the key the
+/// county team ticks in Jira and the write-back carries.
+enum IdsrResponseStep {
+  verifyConfirm('verify-confirm'),
+  notifyNextLevel('notify-next-level'),
+  mobilizeRapidResponse('mobilize-rapid-response'),
+  defineSearchCases('define-search-cases'),
+  lineList('line-list'),
+  analyseData('analyse-data'),
+  controlMeasures('control-measures'),
+  intensifySurveillance('intensify-surveillance'),
+  situationReports('situation-reports'),
+  riskCommunication('risk-communication'),
+  documentResponse('document-response');
+
+  const IdsrResponseStep(this.value);
+
+  final String value;
+
+  String title(AppLocalizations l10n) => switch (this) {
+    .verifyConfirm => l10n.checklistStepVerifyConfirm,
+    .notifyNextLevel => l10n.checklistStepNotifyNextLevel,
+    .mobilizeRapidResponse => l10n.checklistStepMobilizeRapidResponse,
+    .defineSearchCases => l10n.checklistStepDefineSearchCases,
+    .lineList => l10n.checklistStepLineList,
+    .analyseData => l10n.checklistStepAnalyseData,
+    .controlMeasures => l10n.checklistStepControlMeasures,
+    .intensifySurveillance => l10n.checklistStepIntensifySurveillance,
+    .situationReports => l10n.checklistStepSituationReports,
+    .riskCommunication => l10n.checklistStepRiskCommunication,
+    .documentResponse => l10n.checklistStepDocumentResponse,
+  };
+}
+
 // Alerts and the notifiable-disease bundle
 
 /// Kenya's reporting category for a notifiable disease.

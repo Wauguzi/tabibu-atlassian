@@ -10,9 +10,12 @@ import 'package:tabibu/core/widgets/widgets.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_event.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_state.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
+import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart';
 import 'package:tabibu/features/alerts/data/models/alert_evidence_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_text_model.dart';
+import 'package:tabibu/features/alerts/data/models/checklist_progress_model.dart';
 import 'package:tabibu/features/alerts/data/models/notifiable_disease_model.dart';
 import 'package:tabibu/features/alerts/presentation/alert_sent_screen.dart';
 import 'package:tabibu/features/alerts/presentation/widgets/alert_demo_pill.dart';
@@ -63,6 +66,8 @@ AlertModel _alert({
 
 class _MockReferenceData extends Mock implements ReferenceDataHelper {}
 
+class _MockAlertFirebase extends Mock implements AlertFirebase {}
+
 void main() {
   late MockAuthBloc authBloc;
   late MockAlertReviewBloc bloc;
@@ -70,6 +75,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const AlertReviewReset());
+    registerFallbackValue('');
   });
 
   setUp(() {
@@ -79,6 +85,24 @@ void main() {
     );
     bloc = MockAlertReviewBloc();
     when(() => bloc.add(any())).thenReturn(null);
+    final alerts = _MockAlertFirebase();
+    when(() => alerts.fetchChecklistProgress(any())).thenAnswer(
+      (_) async => const ChecklistProgressModel(
+        found: true,
+        total: 11,
+        doneCount: 1,
+        steps: {
+          'verify-confirm': ChecklistStepModel(
+            done: true,
+            at: '2026-12-19T00:45:31.518Z',
+          ),
+        },
+      ),
+    );
+    getIt.registerFactory<ChecklistProgressBloc>(
+      () => ChecklistProgressBloc(alerts),
+    );
+    addTearDown(getIt.reset);
   });
 
   void mockState(AlertReviewState state) =>
@@ -217,6 +241,17 @@ void main() {
       );
       await pumpScreen(tester, locale: const Locale('sw'));
       expect(find.text('More malaria than usual'), findsOneWidget);
+    });
+
+    testWidgets('the response checklist sits below the approved text', (
+      tester,
+    ) async {
+      mockState(AlertReviewLoadSuccess(current: _alert()));
+      await pumpScreen(tester);
+
+      expect(find.text('Malaria rise in Embakasi'), findsOneWidget);
+      expect(find.text(l10n.checklistProgressTitle), findsOneWidget);
+      expect(find.text('1 of 11 steps done'), findsOneWidget);
     });
 
     testWidgets('carries no AI frame: this text is approved', (tester) async {

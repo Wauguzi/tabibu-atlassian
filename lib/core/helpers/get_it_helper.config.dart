@@ -40,6 +40,8 @@ import 'package:tabibu/core/services/internet_service.dart' as _i76;
 import 'package:tabibu/core/services/notification_service.dart' as _i1051;
 import 'package:tabibu/core/services/rasp_service.dart' as _i390;
 import 'package:tabibu/core/services/recording_cue_service.dart' as _i223;
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart'
+    as _i926;
 import 'package:tabibu/features/alerts/data/cache/alert_cache_helper.dart'
     as _i738;
 import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart'
@@ -197,6 +199,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i223.RecordingCueService>(
       () => _i223.DeviceRecordingCueService(gh<_i147.AudioPlayerService>()),
+    );
+    gh.factory<_i926.ChecklistProgressBloc>(
+      () => _i926.ChecklistProgressBloc(gh<_i113.AlertFirebase>()),
     );
     gh.lazySingleton<_i726.ReportCacheHelper>(
       () => _i726.ReportCacheHelper(

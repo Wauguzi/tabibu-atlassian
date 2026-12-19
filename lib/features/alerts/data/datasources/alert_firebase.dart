@@ -6,6 +6,7 @@ import 'package:logger/logger.dart';
 import 'package:tabibu/core/constants/enums.dart';
 import 'package:tabibu/features/alerts/data/models/alert_clinician_brief_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_model.dart';
+import 'package:tabibu/features/alerts/data/models/checklist_progress_model.dart';
 import 'package:tabibu/features/alerts/data/models/public_alert_model.dart';
 
 /// Approver callables and public-alert reads. No caching.
@@ -103,6 +104,15 @@ class AlertFirebase {
         'Request alert draft',
         () => _call('requestAlertDraft', {'alertUid': alertUid}),
       );
+
+  /// How far the county team has got through the response checklist in Jira.
+  Future<ChecklistProgressModel> fetchChecklistProgress(String alertUid) =>
+      _guard('Checklist progress', () async {
+        final raw = await _call('atlassianChecklistProgress', {
+          'alertUid': alertUid,
+        });
+        return ChecklistProgressModel.fromJson(raw);
+      });
 
   /// Patient delta: county, released, and this account's synthetic flag.
   /// A non-demo read of a synthetic row is denied, and one denied row fails

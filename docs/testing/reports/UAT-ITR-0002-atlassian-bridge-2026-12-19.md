@@ -124,7 +124,7 @@ reference, a test or disease, a county and times; no name, contact, clinical not
 | US-ATL-07 | An approved alert opens an incident | ✅ | TOUT-61, "Cholera · Nairobi · 2026-W51", with TOUT-62 to TOUT-72 |
 | US-ATL-08 | The incident shows delivery | ⬜ | Clinicians seen on TOUT-61; the readable time and the patients' delivery to certify |
 | US-ATL-09 | A tick goes back to Tabibu | ✅ | TOUT-62 ticked, then unticked: `done` true then false, one then none of eleven |
-| US-ATL-10 | The approver sees the progress | ⬜ | The callable is deployed; the screen is still to come |
+| US-ATL-10 | The approver sees the progress | ⬜ | The callable is deployed and the screen built; to certify on a new build |
 | US-ATL-11 | The delivered alert names its disease | ⬜ | Fixed; to certify on a new build |
 | US-ATL-12 | A request is filed under its type | ⬜ | The four types exist with Description on their forms; to certify on the next demo run |
 | US-ROVO-01 | Situation report draft | ✅ | Checked against its incident |

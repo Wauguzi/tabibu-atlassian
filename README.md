@@ -176,7 +176,9 @@ incident response, and Tabibu Patient Services, a service desk for the requests 
 patient raises. Rovo agents read those spaces as the person chatting and draft for a
 person to check: the outbreak coordinator drafts a situation report, the Lab QA
 analyst drafts a quality review, and Patient services triage suggests a reply as an
-internal comment that a staff member reads before writing to the patient. A demo county fills the spaces with synthetic cases,
+internal comment that a staff member reads before writing to the patient. When the county
+team ticks a response step on an incident, the count goes back to Tabibu, and the doctor who
+approved the alert sees the checklist on the Alert sent screen. A demo county fills the spaces with synthetic cases,
 alerts and requests, so the whole loop can be walked through without any real record.
 
 Install the app on the site, open its Tabibu admin page and run Set up, then start the
