@@ -184,6 +184,11 @@ modules:
     - key: demo-county-consumer
       queue: demo-county
       function: on-demo-step
+  trigger:
+    - key: issue-updated-trigger
+      events:
+        - avi:jira:updated:issue
+      function: on-issue-updated
   function:
     - key: resolver
       handler: index.resolver
@@ -207,6 +212,8 @@ modules:
       handler: index.rovoGetRequestContext
     - key: rovo-suggest-reply
       handler: index.rovoSuggestReply
+    - key: on-issue-updated
+      handler: index.onIssueUpdated
 resources:
   - key: admin
     path: src/frontend/admin.tsx
@@ -219,7 +226,7 @@ resources:
 remotes:
   - key: tabibu
     baseUrl: https://europe-west1-tabibu-atlassian.cloudfunctions.net
-    operations: [ fetch ]
+    operations: [ fetch, compute ]
 permissions:
   scopes:
     - read:jira-work

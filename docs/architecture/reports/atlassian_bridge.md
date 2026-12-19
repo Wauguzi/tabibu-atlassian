@@ -37,7 +37,9 @@ body, claims the event id once, and only then applies it, so a repeat delivery c
 mirror twice. The return door runs the other way: the Forge app calls its declared
 Remote, and `atlassianRemote` verifies the invocation token before it stores anything.
 What it stores is counts and outcomes, never text, so a write-back can confirm that an
-incident was answered without carrying a word of it.
+incident was answered without carrying a word of it. Today its one caller is a trigger
+on a checklist sub-task's status: it sends the alert reference, the step key and the
+counts done, and nothing it reads from the work item.
 
 ## 3. What may leave Firebase
 

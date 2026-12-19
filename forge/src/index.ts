@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 
-import api, { route, webTrigger } from '@forge/api';
+import api, { invokeRemote, route, webTrigger } from '@forge/api';
 import { Queue } from '@forge/events';
 import { kvs } from '@forge/kvs';
 import Resolver from '@forge/resolver';
@@ -10,6 +10,7 @@ import type { AnyEnvelope } from './contract';
 import { dispatcher } from './events/dispatch';
 import { handleEvent, type WebTriggerRequest, type WebTriggerResponse } from './events/handle';
 import { parseEnvelope } from './events/parse';
+import { onIssueUpdated as writeBackChecklist, type IssueUpdatedEvent } from './events/write-back';
 import { setUp } from './setup/setup';
 import { asAppJira, asUserJira } from './jira/client';
 import { asUserConfluence } from './confluence/client';
@@ -265,3 +266,21 @@ export const rovoDraftQaReview = async (payload: ActionPayload): Promise<string>
 export const rovoGetRequestContext = async (payload: ActionPayload): Promise<string> =>
   getRequestContext(asUserJira, await kvsConfig.services(), payload);
 export const rovoSuggestReply = (payload: ActionPayload): Promise<string> => suggestReply(asUserJira, payload);
+
+// A status change on a checklist sub-task writes its progress back to Firebase as the
+// app, through the FIT-verified Remote.
+export const onIssueUpdated = (event: IssueUpdatedEvent): Promise<void> =>
+  writeBackChecklist(event, {
+    jira: asAppJira,
+    send: async (body) =>
+      (
+        await invokeRemote('tabibu', {
+          path: '/atlassianRemote',
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body,
+        })
+      ).status,
+    now: () => new Date(),
+    log,
+  });

@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+
+import type { JiraClient, JiraResponse, Route } from '../jira/client';
+import { IDSR_RESPONSE_STEPS } from '../data/checklist';
+import { onIssueUpdated, type IssueUpdatedEvent, type WriteBackDeps } from './write-back';
+
+interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+type Handler = (method: string, path: string, body: unknown) => JiraResponse | undefined;
+
+class Fake implements JiraClient {
+  calls: Call[] = [];
+  constructor(private readonly handler: Handler) {}
+  async call(method: 'GET' | 'POST' | 'PUT', path: Route, body?: unknown): Promise<JiraResponse> {
+    this.calls.push({ method, path: path.value, body });
+    const res = this.handler(method, path.value, body);
+    if (!res) throw new Error(`unexpected call ${method} ${path.value}`);
+    return res;
+  }
+}
+
+const ALERT_REF = 'alert_0123456789abcdef';
+const STEP_KEY = 'verify-confirm';
+const NOW = new Date('2026-12-19T10:00:00.000Z');
+const titleOf = (index: number): string => IDSR_RESPONSE_STEPS[index]?.title ?? '';
+
+function subtask(title: string, category: string): unknown {
+  return { fields: { summary: title, status: { statusCategory: { key: category } } } };
+}
+
+interface FixtureOptions {
+  stepProperty?: JiraResponse;
+  parentProperty?: JiraResponse;
+  itemCategory?: string;
+  subtasks?: unknown[];
+}
+
+function fixture(options: FixtureOptions = {}): Fake {
+  const subtasks = options.subtasks ?? [
+    subtask(titleOf(0), 'done'),
+    subtask(titleOf(1), 'new'),
+    subtask(titleOf(2), 'done'),
+    subtask('Book the venue', 'done'),
+  ];
+  return new Fake((method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/rest/api/3/issue/TOUT-5/properties/tabibu-step') {
+      return (
+        options.stepProperty ?? {
+          status: 200,
+          body: { value: { alertRef: ALERT_REF, stepKey: STEP_KEY } },
+        }
+      );
+    }
+    if (path === '/rest/api/3/issue/TOUT-5?fields=parent,status') {
+      return {
+        status: 200,
+        body: {
+          fields: {
+            parent: { key: 'TOUT-1' },
+            status: { statusCategory: { key: options.itemCategory ?? 'done' } },
+          },
+        },
+      };
+    }
+    if (path === '/rest/api/3/issue/TOUT-1?fields=subtasks') {
+      return { status: 200, body: { fields: { subtasks } } };
+    }
+    if (path === '/rest/api/3/issue/TOUT-1/properties/tabibu') {
+      return (
+        options.parentProperty ?? {
+          status: 200,
+          body: {
+            value: {
+              ref: ALERT_REF,
+              type: 'incident',
+              synthetic: false,
+              lastEventAt: '2026-12-18T00:00:00.000Z',
+              history: [],
+            },
+          },
+        }
+      );
+    }
+    return undefined;
+  });
+}
+
+function sentBody(property: Record<string, unknown>): JiraResponse {
+  return { status: 200, body: { value: property } };
+}
+
+function setup(jira: Fake, sendStatus = 200, sendThrows = false) {
+  const sent: string[] = [];
+  const logs: string[] = [];
+  const deps: WriteBackDeps = {
+    jira,
+    send: async (body: string) => {
+      if (sendThrows) throw new Error('remote unreachable');
+      sent.push(body);
+      return sendStatus;
+    },
+    now: () => NOW,
+    log: (line) => logs.push(line),
+  };
+  return { deps, sent, logs };
+}
+
+const EVENT: IssueUpdatedEvent = {
+  issue: { key: 'TOUT-5' },
+  changelog: { items: [{ field: 'status', fromString: 'To Do', toString: 'Done' }] },
+};
+
+describe('checklist write-back', () => {
+  it('sends exactly the seven keys on a tick, counting only checklist steps', async () => {
+    const { deps, sent } = setup(fixture());
+    await onIssueUpdated(EVENT, deps);
+    assert.equal(sent.length, 1);
+    const raw = sent[0] ?? '';
+    assert.match(raw, /^\{"op":"checklist\.progress","alertRef":"alert_[0-9a-f]{16}","stepKey":"verify-confirm","done":true,"doneCount":2,"total":3,"at":"2026-12-19T10:00:00\.000Z"\}$/);
+    const body = JSON.parse(raw) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(body), ['op', 'alertRef', 'stepKey', 'done', 'doneCount', 'total', 'at']);
+    assert.doesNotMatch(raw, /TOUT-5|TOUT-1|Verify and confirm|Mobilize/);
+  });
+
+  it('sends done false on an untick, with the counts as they now stand', async () => {
+    const { deps, sent } = setup(
+      fixture({
+        itemCategory: 'indeterminate',
+        subtasks: [subtask(titleOf(0), 'new'), subtask(titleOf(1), 'new'), subtask(titleOf(2), 'done')],
+      }),
+    );
+    await onIssueUpdated(EVENT, deps);
+    const body = JSON.parse(sent[0] ?? '{}') as Record<string, unknown>;
+    assert.equal(body['done'], false);
+    assert.equal(body['doneCount'], 1);
+    assert.equal(body['total'], 3);
+  });
+
+  it('does nothing, not even a read, when the changelog has no status item', async () => {
+    const jira = fixture();
+    const { deps, sent } = setup(jira);
+    await onIssueUpdated(
+      { issue: { key: 'TOUT-5' }, changelog: { items: [{ field: 'summary' }] } },
+      deps,
+    );
+    assert.equal(jira.calls.length, 0);
+    assert.equal(sent.length, 0);
+  });
+
+  it('stops when there is no tabibu-step property', async () => {
+    const { deps, sent } = setup(fixture({ stepProperty: { status: 404, body: {} } }));
+    await onIssueUpdated(EVENT, deps);
+    assert.equal(sent.length, 0);
+  });
+
+  it('stops on a malformed tabibu-step property or one with extra keys', async () => {
+    for (const property of [
+      { alertRef: ALERT_REF },
+      { alertRef: ALERT_REF, stepKey: STEP_KEY, summary: 'Verify and confirm' },
+      { alertRef: ALERT_REF, stepKey: STEP_KEY, extra: 1 },
+    ]) {
+      const { deps, sent } = setup(fixture({ stepProperty: sentBody(property) }));
+      await onIssueUpdated(EVENT, deps);
+      assert.equal(sent.length, 0, JSON.stringify(property));
+    }
+  });
+
+  it('stops on a bad alert reference or step key', async () => {
+    for (const property of [
+      { alertRef: 'alert_ZZZZ', stepKey: STEP_KEY },
+      { alertRef: 'case_0123456789abcdef', stepKey: STEP_KEY },
+      { alertRef: ALERT_REF, stepKey: 'Verify Confirm' },
+      { alertRef: ALERT_REF, stepKey: '-leading-dash' },
+      { alertRef: ALERT_REF, stepKey: '' },
+    ]) {
+      const { deps, sent } = setup(fixture({ stepProperty: sentBody(property) }));
+      await onIssueUpdated(EVENT, deps);
+      assert.equal(sent.length, 0, JSON.stringify(property));
+    }
+  });
+
+  it('stops unless the parent property is the incident for this alert reference', async () => {
+    for (const value of [
+      { ref: 'alert_fedcba9876543210', type: 'incident', synthetic: false },
+      { ref: ALERT_REF, type: 'lab', synthetic: false },
+      { ref: ALERT_REF, synthetic: false },
+    ]) {
+      const { deps, sent } = setup(fixture({ parentProperty: sentBody(value) }));
+      await onIssueUpdated(EVENT, deps);
+      assert.equal(sent.length, 0, JSON.stringify(value));
+    }
+  });
+
+  // Live alerts on this project are marked synthetic too, so a synthetic
+  // incident must still write back.
+  it('still sends for a synthetic incident', async () => {
+    const { deps, sent } = setup(
+      fixture({ parentProperty: sentBody({ ref: ALERT_REF, type: 'incident', synthetic: true }) }),
+    );
+    await onIssueUpdated(EVENT, deps);
+    assert.equal(sent.length, 1);
+  });
+
+  it('stops when the parent has no checklist steps, or more than a hundred', async () => {
+    const many = Array.from({ length: 101 }, () => subtask(titleOf(0), 'done'));
+    for (const subtasks of [[subtask('Book the venue', 'done')], many]) {
+      const { deps, sent } = setup(fixture({ subtasks }));
+      await onIssueUpdated(EVENT, deps);
+      assert.equal(sent.length, 0, `${subtasks.length} sub-tasks`);
+    }
+  });
+
+  it('logs the key and status on a failed send, with no body, and does not throw', async () => {
+    for (const status of [401, 500]) {
+      const { deps, sent, logs } = setup(fixture(), status);
+      await onIssueUpdated(EVENT, deps);
+      assert.equal(sent.length, 1);
+      assert.equal(logs.length, 1);
+      assert.match(logs[0] ?? '', /TOUT-5/);
+      assert.match(logs[0] ?? '', new RegExp(String(status)));
+      assert.doesNotMatch(logs[0] ?? '', /alert_|Verify|checklist\.progress/);
+    }
+  });
+
+  it('does not throw when the send itself fails', async () => {
+    const { deps, logs } = setup(fixture(), 200, true);
+    await onIssueUpdated(EVENT, deps);
+    assert.match(logs.join('\n'), /TOUT-5/);
+    assert.match(logs.join('\n'), /send failed/);
+  });
+});

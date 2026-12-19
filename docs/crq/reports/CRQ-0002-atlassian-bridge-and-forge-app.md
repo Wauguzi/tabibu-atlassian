@@ -111,7 +111,23 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
 - **No result, diagnosis, advice or promised date.** The prompt sends anything clinical to the
   patient's clinician in Tabibu and promises no timing beyond the lab item's due date.
 
-### 1.6 Fixes from the live loop
+### 1.6 The checklist write-back
+
+- **A status change on a checklist step writes back.** A Forge trigger on `avi:jira:updated:issue`
+  reads, as the app, the sub-task's `tabibu-step` property and its parent's `tabibu` property, and
+  sends `checklist.progress` through the declared Remote, which gains the `compute` operation.
+- **Seven keys and nothing else.** The body is the alert reference, the step key, done or not, the
+  done count, the total and the time. No summary, key or person goes with it, and the server
+  stores the same seven keys or refuses.
+- **It stops quietly.** No status change means no read. A missing or malformed step property, a
+  parent that is not the incident for that alert, or no checklist steps means no send. It logs
+  the work item key and a reason or status, and never throws.
+- **Synthetic incidents still write back.** This project marks every live event synthetic, so a
+  stop on demo data would block the real loop. A demo county incident's reference matches no
+  alert in Tabibu, so its counts sit under a reference nothing reads, in a collection no client
+  can read.
+
+### 1.7 Fixes from the live loop
 
 - **A delivered alert's inbox row shows its names.** The row carries the disease and county ids,
   and the server writes its text with the names already in. The app re-rendered the row from its
@@ -132,9 +148,9 @@ while nothing clinical leaves Firebase.
 
 **In scope:** the serializer, signed publishing, the remote endpoint and pairing (§1.1); the Forge
 app's admin page, mirror, demo county and issue panel (§1.2); the Outbreak coordinator (§1.3);
-the Lab QA analyst (§1.4); Patient services triage (§1.5); the fixes from the live loop (§1.6).
+the Lab QA analyst (§1.4); Patient services triage (§1.5); the checklist write-back (§1.6); the fixes from the live loop (§1.7).
 
-**Explicitly out of scope, for now:** Forge triggers that write checklist progress back, and the app's checklist timeline. Each is added
+**Explicitly out of scope, for now:** the app's checklist timeline. It is added
 to this record as it lands. A Teamwork Graph connector is out for good: its terms forbid regulated
 health data.
 
@@ -170,7 +186,8 @@ functions.
    README section and threat-model rows T-25 to T-30.
 6. Patient services triage, saving its reply as an internal comment.
 7. The fixes from the live loop: the delivered-alert row and the incident comment times.
-8. To come: the write-back triggers and the checklist timeline.
+8. The checklist write-back from Jira to Firebase.
+9. To come: the checklist timeline in the app.
 
 ## 7. Testing & verification evidence
 
@@ -178,10 +195,10 @@ functions.
 |---|---|
 | `make functions-test` | Pass — lint, build and 731 emulator tests |
 | Rules tests | Pass — 252 |
-| `make forge-check` | Pass — typecheck, lint, 165 tests, `forge lint` |
+| `make forge-check` | Pass — typecheck, lint, 176 tests, `forge lint` |
 | `make test` | Pass — 3,986 |
 | `make spell` | Pass — 1,185 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check the delivered-alert row's server copy and the comment time format each fail a test when broken |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check the delivered-alert row's server copy the comment time format, the write-back's incident reference check and its exact body each fail a test when broken |
 | Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
 
