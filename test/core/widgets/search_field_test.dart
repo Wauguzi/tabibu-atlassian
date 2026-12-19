@@ -1,3 +1,4 @@
+import 'dart:ui' show SemanticsFlag;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,18 @@ void main() {
           hasTapAction: true,
         ),
       );
+    });
+
+    testWidgets('the search glyph gives screen readers no image node', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpApp(
+        const SearchField(hint: 'Search', clearLabel: 'Clear search'),
+      );
+
+      expect(find.semantics.byFlag(SemanticsFlag.isImage), findsNothing);
+      semantics.dispose();
     });
 
     testWidgets('meets the 48dp floor', (tester) async {
