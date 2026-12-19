@@ -48,7 +48,7 @@ class ChecklistProgressSection extends StatelessWidget {
               ChecklistProgressInitial() ||
               ChecklistProgressLoadInProgress() => const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                child: Center(child: CircularProgressIndicator.adaptive()),
+                child: Center(child: TabibuSpinner()),
               ),
               ChecklistProgressLoadFailure() => _Failure(
                 onRetry: () => _request(context),

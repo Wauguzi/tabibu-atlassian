@@ -169,10 +169,7 @@ class _Thumb extends StatelessWidget {
                           size: 20,
                           color: scheme.onSurfaceVariant,
                         )
-                      : const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                      : const TabibuSpinner(),
                 ),
               )
             : Image.network(

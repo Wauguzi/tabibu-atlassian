@@ -166,14 +166,7 @@ class _PhotoRowState extends State<PhotoRow> {
             if (_reading)
               Stack(
                 alignment: .center,
-                children: [
-                  avatar,
-                  SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(color: scheme.primary),
-                  ),
-                ],
+                children: [avatar, const TabibuSpinner()],
               )
             else
               avatar,

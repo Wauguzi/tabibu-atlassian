@@ -473,7 +473,7 @@ void main() {
       );
 
       expect(find.text(_en.orderSlidesUploading), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.byType(TabibuSpinner), findsWidgets);
       final field = tester.widget<TabibuTextField>(
         find.byType(TabibuTextField),
       );

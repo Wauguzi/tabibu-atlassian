@@ -8,6 +8,7 @@ import 'package:tabibu/core/constants/theme_builder.dart';
 import 'package:tabibu/core/helpers/get_it_helper.dart';
 import 'package:tabibu/core/services/file_picker_service.dart';
 import 'package:tabibu/core/widgets/asset_icon.dart';
+import 'package:tabibu/core/widgets/tabibu_spinner.dart';
 import 'package:tabibu/features/auth/data/models/upload_file.dart';
 import 'package:tabibu/features/auth/presentation/widgets/photo_row.dart';
 import 'package:tabibu/gen/assets.gen.dart';
@@ -122,13 +123,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       expect(readings, [true]);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(TabibuSpinner), findsOneWidget);
 
       pending.complete(null);
       await tester.pumpAndSettle();
 
       expect(readings, [true, false]);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(TabibuSpinner), findsNothing);
     });
   });
 }
