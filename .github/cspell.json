@@ -20,6 +20,8 @@
   ],
   "useGitignore": true,
   "words": [
+    "FSRT",
+    "prosemirror",
     "APPL",
     "androidx",
     "appcompat",
