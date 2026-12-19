@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Scope | The Flutter app, Firebase (Auth, Firestore, Storage, Functions, FCM, App Check), and the AI service inside Cloud Functions (Gemini on the Agent Platform) |
+| Scope | The Flutter app, Firebase (Auth, Firestore, Storage, Functions, FCM, App Check), the AI service inside Cloud Functions (Gemini on the Agent Platform), and the Forge app with its bridge functions |
 | Owner | Theo — CTO (covering Security Analyst and Compliance Officer) |
 | Status | Living — new findings append to §3, new threats to §4, and a dated row to §7 |
 | Audit date | 2026-11-28 |
@@ -166,3 +166,4 @@ trusted.
 | Date | Change | Author |
 |---|---|---|
 | 2026-11-28 | Crafted for this repository. | Theo |
+| 2026-12-19 | T-25 to T-32 added for the Atlassian bridge, the checklist write-back and its signal. | Theo |

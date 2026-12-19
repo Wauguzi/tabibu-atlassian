@@ -11,8 +11,8 @@
 |---|---|
 | Owner | Theo — CTO, Mobile Engineer |
 | Status | Live: functions, rules, blocs and screens; the loop certified end to end ([UAT-ITR-0001](../../testing/reports/UAT-ITR-0001-three-roles-end-to-end-2026-12-18.md)) |
-| Last reviewed | 2026-11-28 |
-| Collections | `notifiableEvents`, `notifiableEventLinks`, `epiCounts`, `alertSignals`, `alerts`, `publicAlerts`, `alertDeliveries`, `alertApprovers`, `demoAccounts` |
+| Last reviewed | 2026-12-19 |
+| Collections | `notifiableEvents`, `notifiableEventLinks`, `epiCounts`, `alertSignals`, `alerts`, `publicAlerts`, `alertDeliveries`, `alertApprovers`, `demoAccounts`, `alertChecklistSignals` |
 | Bundled data | `notifiable_diseases.json`, `public_health_guidance.json` (§2) |
 | Related | [`notifications_engine.md`](./notifications_engine.md) (delivery), [`ai_preread_service.md`](./ai_preread_service.md) (drafting) |
 
@@ -219,7 +219,8 @@ approval if the draft or the evidence changed since the screen read it, and
 time expires: 24 hours for an immediate disease, with a reminder after one,
 and 72 hours for a weekly one. **Nothing is delivered without approval**, and
 the rules make that structural: no client, approver included, can write an
-alert.
+alert. Opening a decided alert in review lands on the Alert sent screen
+instead, because there is nothing left to decide.
 
 ## 7. Deliver
 
@@ -255,6 +256,17 @@ approvers are told. Each recipient's row follows the
 each topic send is claimed once, so a retried delivery never notifies anyone
 twice.
 
+**The response checklist comes back from Jira.** The county team ticks the
+eleven IDSR steps on the incident's sub-tasks. A trigger on a sub-task's
+status, filtered to the outbreak project before any call, sends the alert
+reference, the step key and the counts to `atlassianRemote`. The endpoint
+stores the tick, then sets `alertChecklistSignals/{alertUid}` to its receive
+time and nothing else, so the alert itself is never written and delivery
+never fires again. Approvers read the counts through
+`atlassianChecklistProgress`, and the Alert sent screen shows them in a
+Response checklist section that updates live when the signal changes, with
+Refresh as the fallback.
+
 ## 8. Privacy
 
 - **Patients choose a county and sub-county; Tabibu never reads their
@@ -277,6 +289,7 @@ match /notifiableEventLinks/{id} { allow read, write: if false; }
 match /epiCounts/{id}            { allow read, write: if false; }
 match /alertSignals/{id}         { allow read: if isAlertApprover(); allow write: if false; }
 match /alerts/{id}               { allow read: if isAlertApprover(); allow write: if false; }
+match /alertChecklistSignals/{id} { allow read: if isAlertApprover(); allow write: if false; }
 match /publicAlerts/{id} {
   allow read: if isAlertApprover()
               || (clinical()
@@ -337,3 +350,4 @@ the alert scope, the guidance and the attribution.
 | Date | Change | Author |
 |---|---|---|
 | 2026-11-28 | Crafted for this repository. | Theo |
+| 2026-12-19 | A decided alert opens Alert sent; the response checklist comes back from Jira, live. | Theo |

@@ -1,5 +1,12 @@
 # Tabibu — Atlassian Bridge
 
+| Field | Value |
+|---|---|
+| Owner | Theo — CTO, Mobile Engineer |
+| Status | Live in development: the event bridge, the three spaces, the Rovo agents and the checklist write-back |
+| Last reviewed | 2026-12-19 |
+| Related | [`outbreak_alert_engine.md`](./outbreak_alert_engine.md) (the alert and its checklist), [threat model](../../security/reports/firebase_and_ai_service_threat_model.md) (T-25 to T-32) |
+
 ## 1. What it is
 
 Tabibu keeps every patient, case and clinical record in Firebase, and a Forge app in
@@ -35,7 +42,8 @@ atlassianRemote (functions/)
 The web trigger is the only door in. It checks the signature before it parses the
 body, claims the event id once, and only then applies it, so a repeat delivery cannot
 mirror twice. The return door runs the other way: the Forge app calls its declared
-Remote, and `atlassianRemote` verifies the invocation token before it stores anything.
+Remote, declared for `fetch` and `compute`, and `atlassianRemote` verifies the
+invocation token before it stores anything.
 What it stores is counts and outcomes, never text, so a write-back can confirm that an
 incident was answered without carrying a word of it. Today its one caller is a trigger
 on a checklist sub-task's status: it sends the alert reference, the step key and the
@@ -94,11 +102,12 @@ patient service requests are raised by the demo, so no Firebase record sends the
 
 ## 5. The Forge app
 
-The app is declared in `forge/manifest.yml`. Its modules are a web trigger
-(`firebase-events`, handled by `on-event`), a queue consumer for the demo county, an
-admin page and an issue panel in Jira, a Remote named `tabibu`, and the functions
-behind them: the shared resolver, the web trigger, the demo step, and one function
-per Rovo action and context read.
+The app is declared in `forge/manifest.yml`, with thirteen scopes. Its modules are a web trigger
+(`firebase-events`, handled by `on-event`), a queue consumer for the demo county, a
+trigger on issue updates (`issue-updated-trigger`), an admin page and an issue
+panel in Jira, a Remote named `tabibu`, and the functions behind them: the shared
+resolver, the web trigger, the demo step, the issue-updated handler, and one
+function per Rovo action and context read.
 
 Set up and the admin page check permission as the app, not as the signed-in person.
 On a Forge site an app-delegated check does not bounce to a consent screen, where the
@@ -118,7 +127,9 @@ Cannot book, Feedback and Account help. Set up is idempotent: projects, request
 types and stored configuration are found and reused, so a second run makes no create
 call. If a request type cannot be created, Set up falls back to the desk's existing
 types and still succeeds, so a site with restricted permissions is never left
-half-built.
+half-built. A type created through the API carries a Summary-only form, so Jira can
+refuse a request's description under it with a 400. The request is then retried once
+under the desk's own type, so a patient request is never lost to a form.
 
 Every mirrored item carries an issue property named `tabibu` shaped as the reference,
 the item type (`lab`, `qa`, `incident` or `request`), a synthetic flag, the last
@@ -129,7 +140,8 @@ mirror, `tabibu-demo` when the event is synthetic, `tabibu-qa` on a QA item,
 `tabibu-outbreak` on an incident, `tabibu-service` on a request, `tabibu-urgent` on
 an urgent lab item, and `preread-agreed` or `preread-disagreed` after a comparison.
 Delivered and retracted alerts gain `delivered-clinicians`, `delivered-patients` or
-`retracted`. After a move, an app assignee is released: the lab item reads its
+`retracted`, and a comment carrying the time in readable UTC. After a move, an app
+assignee is released: the lab item reads its
 assignee and clears it only when the assignee is the app account, because an app
 assignee can strand work in a queue nobody watches, while a human assignee is kept.
 
@@ -186,3 +198,9 @@ receive a deep link is not part of the app's entry today, and where that link sh
 land is still open. Each of these is a platform shape, not a data leak: the panel
 reads only the validated `tabibu` property, and no agent or page can widen what the
 allowlist lets out of Firebase.
+
+## 9. Change log
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-19 | Crafted for this repository. | Theo |

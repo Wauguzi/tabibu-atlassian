@@ -249,6 +249,9 @@ functions.
 8. The checklist write-back from Jira to Firebase.
 9. The checklist timeline in the app.
 10. The checklist updating live on a tick in Jira.
+11. A docs sweep against the code: the bridge report gains its header and change log, and the
+    architecture, notifications, outbreak, design and workflow reports, the docs index and the
+    README catch up with the fixes above.
 
 ## 7. Testing & verification evidence
 

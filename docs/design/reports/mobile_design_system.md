@@ -11,7 +11,7 @@
 | Platform | Flutter: iOS and Android (the code also builds for the web) |
 | Owner | Theo — CTO, Mobile Engineer (covering Lead Designer) |
 | Status | Draft — foundations and color values defined |
-| Last reviewed | 2026-11-28 |
+| Last reviewed | 2026-12-19 |
 | Reviewed by | Theo |
 
 ## 1. Purpose
@@ -286,7 +286,12 @@ enforces it, so no screen implements it on its own.
 - **Container transform (`OpenContainer`)** is not used for list-to-detail.
   It navigates outside the typed router, which breaks deep links from
   notifications.
-- **Pull-to-refresh** settles when the bloc leaves its loading state.
+- **Pull-to-refresh** (`TabibuRefresh`) settles when the bloc leaves its
+  loading state. It is the one pull-to-refresh: a thin arc with round ends
+  on the card surface, matched to the spinner.
+- **Spinner** (`TabibuSpinner`): the one spinner everywhere, 20 dp by
+  default, a 2 dp round-capped ring on Android and the Cupertino indicator
+  on iOS and macOS.
 - **Reduced motion**: when the platform asks for it, transitions shorten to
   fades.
 
@@ -308,7 +313,8 @@ enforces it, so no screen implements it on its own.
   icon, signed never dashed with the badge (§2.1); hue alone never carries
   the distinction.
 - **Screen readers**: overlays and badges have semantic labels; the viewer
-  announces the selected finding.
+  announces the selected finding. The search field's glyph is decorative
+  and excluded; its hint names the field.
 - **Large viewports**: the pathologist workspace is designed for a large
   screen first, since that is where a pathologist reads. Reading content in
   sheets is capped at 640 logical pixels wide.
@@ -372,3 +378,4 @@ Quotation marks are straight double quotes in both languages.
 | Date | Change | Author |
 |---|---|---|
 | 2026-11-28 | Crafted for this repository. | Theo |
+| 2026-12-19 | `TabibuRefresh` and `TabibuSpinner`; the search glyph is excluded from screen readers. | Theo |
