@@ -10,7 +10,6 @@ export const panelCopy = {
   emptyTimeline: "Tabibu keeps this item's history.",
   notMirrored: 'This work item is not mirrored from Tabibu.',
   openInApp: 'Open this case in the Tabibu app.',
-  months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   stageLabels: {
     PathologistRequested: 'Pathologist requested',
     PathologistAccepted: 'Pathologist accepted',

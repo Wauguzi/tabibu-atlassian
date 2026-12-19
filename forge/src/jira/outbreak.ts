@@ -1,4 +1,5 @@
 import type { Envelope, TabibuProperty } from '../contract';
+import { utcTimeOf } from '../utc-time';
 import { ok, route, type JiraClient, type Route } from './client';
 
 export interface OutbreakConfig {
@@ -446,19 +447,28 @@ export async function applyAlertDelivered(
     return 'no-incident';
   }
   switch (e.payload.phase) {
-    case 'Clinicians':
+    case 'Clinicians': {
       await addLabel(jira, found.key, 'delivered-clinicians', 'label incident delivered');
+      const when = utcTimeOf(e.payload.at);
       await addComment(
         jira,
         found.key,
-        `Delivered to clinicians at ${e.payload.at}.`,
+        when === undefined ? 'Delivered to clinicians.' : `Delivered to clinicians at ${when}.`,
         'comment delivery',
       );
       return 'updated';
-    case 'Patients':
+    }
+    case 'Patients': {
       await addLabel(jira, found.key, 'delivered-patients', 'label incident delivered');
-      await addComment(jira, found.key, `Delivered to patients at ${e.payload.at}.`, 'comment delivery');
+      const when = utcTimeOf(e.payload.at);
+      await addComment(
+        jira,
+        found.key,
+        when === undefined ? 'Delivered to patients.' : `Delivered to patients at ${when}.`,
+        'comment delivery',
+      );
       return 'updated';
+    }
     default: {
       const exhaustive: never = e.payload.phase;
       throw new Error(`unknown phase ${String(exhaustive)}`);
@@ -479,7 +489,13 @@ export async function applyAlertRetracted(
     return 'no-incident';
   }
   await addLabel(jira, found.key, 'retracted', 'label incident retracted');
-  await addComment(jira, found.key, `Retracted in Tabibu at ${e.payload.at}.`, 'comment retraction');
+  const when = utcTimeOf(e.payload.at);
+  await addComment(
+    jira,
+    found.key,
+    when === undefined ? 'Retracted in Tabibu.' : `Retracted in Tabibu at ${when}.`,
+    'comment retraction',
+  );
   await moveToCategory(jira, found, 'done');
   return 'retracted';
 }

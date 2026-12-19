@@ -718,7 +718,7 @@ describe('applyAlertDelivered', () => {
     assert.deepEqual(bodyRecord(label), { update: { labels: [{ add: 'delivered-clinicians' }] } });
     const comment = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/comment'));
     assert.ok(comment);
-    assert.equal(commentText(comment), 'Delivered to clinicians at 2026-12-12T09:00:00.000Z.');
+    assert.equal(commentText(comment), 'Delivered to clinicians at 12 Dec 2026, 09:00 UTC.');
     assert.ok(fake.calls.indexOf(label) < fake.calls.indexOf(comment));
     assertBodyHygiene(fake, e);
   });
@@ -734,7 +734,19 @@ describe('applyAlertDelivered', () => {
     assert.deepEqual(bodyRecord(label), { update: { labels: [{ add: 'delivered-patients' }] } });
     const comment = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/comment'));
     assert.ok(comment);
-    assert.equal(commentText(comment), 'Delivered to patients at 2026-12-13T09:00:00.000Z.');
+    assert.equal(commentText(comment), 'Delivered to patients at 13 Dec 2026, 09:00 UTC.');
+    assertBodyHygiene(fake, e);
+  });
+
+  it('drops the time clause when the delivered time does not parse', async () => {
+    const fake = new FakeJira();
+    fake.seedIncident(ALERT_REF);
+    const index = new FakeIndex([[ALERT_REF, 'OUT-1']]);
+    const e = deliveredEvent('Clinicians', 'not-a-time');
+    assert.equal(await applyAlertDelivered(fake, index, CFG, e), 'updated');
+    const comment = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/comment'));
+    assert.ok(comment);
+    assert.equal(commentText(comment), 'Delivered to clinicians.');
     assertBodyHygiene(fake, e);
   });
 });
@@ -755,7 +767,7 @@ describe('applyAlertRetracted', () => {
     assert.deepEqual(bodyRecord(label), { update: { labels: [{ add: 'retracted' }] } });
     const comment = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/comment'));
     assert.ok(comment);
-    assert.equal(commentText(comment), 'Retracted in Tabibu at 2026-12-14T09:00:00.000Z.');
+    assert.equal(commentText(comment), 'Retracted in Tabibu at 14 Dec 2026, 09:00 UTC.');
     const transitionPost = fake.calls.find(
       (call) => call.method === 'POST' && call.path === '/rest/api/3/issue/OUT-1/transitions',
     );

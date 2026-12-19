@@ -1,3 +1,4 @@
+import { formatUtc } from '../utc-time';
 import { panelCopy } from './panel-copy';
 
 export type PanelView =
@@ -22,16 +23,6 @@ function parseTime(value: unknown): number {
     return Number.NaN;
   }
   return Date.parse(value);
-}
-
-function formatUtc(timeMs: number): string {
-  const date = new Date(timeMs);
-  const day = date.getUTCDate();
-  const month = panelCopy.months[date.getUTCMonth()];
-  const year = date.getUTCFullYear();
-  const hours = String(date.getUTCHours()).padStart(2, '0');
-  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
-  return `${day} ${month} ${year}, ${hours}:${minutes} UTC`;
 }
 
 export function panelView(property: unknown, now: Date): PanelView {
