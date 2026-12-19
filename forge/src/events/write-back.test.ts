@@ -94,7 +94,12 @@ function sentBody(property: Record<string, unknown>): JiraResponse {
   return { status: 200, body: { value: property } };
 }
 
-function setup(jira: Fake, sendStatus = 200, sendThrows = false) {
+function setup(
+  jira: Fake,
+  sendStatus = 200,
+  sendThrows = false,
+  outbreakKey: string | null = 'TOUT',
+) {
   const sent: string[] = [];
   const logs: string[] = [];
   const deps: WriteBackDeps = {
@@ -106,6 +111,7 @@ function setup(jira: Fake, sendStatus = 200, sendThrows = false) {
     },
     now: () => NOW,
     log: (line) => logs.push(line),
+    outbreakProjectKey: async () => outbreakKey ?? undefined,
   };
   return { deps, sent, logs };
 }
@@ -150,6 +156,36 @@ describe('checklist write-back', () => {
     );
     assert.equal(jira.calls.length, 0);
     assert.equal(sent.length, 0);
+  });
+
+  it('ignores another project entirely: no call, no send, no log', async () => {
+    const jira = fixture();
+    const { deps, sent, logs } = setup(jira);
+    await onIssueUpdated(
+      {
+        issue: { key: 'TLAB-12' },
+        changelog: { items: [{ field: 'status', fromString: 'To Do', toString: 'Done' }] },
+      },
+      deps,
+    );
+    assert.equal(jira.calls.length, 0);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(logs, []);
+  });
+
+  it('does nothing when there is no outbreak config', async () => {
+    const jira = fixture();
+    const { deps, sent, logs } = setup(jira, 200, false, null);
+    await onIssueUpdated(EVENT, deps);
+    assert.equal(jira.calls.length, 0);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(logs, []);
+  });
+
+  it('matches a lower-case stored project key', async () => {
+    const { deps, sent } = setup(fixture(), 200, false, 'tout');
+    await onIssueUpdated(EVENT, deps);
+    assert.equal(sent.length, 1);
   });
 
   it('stops when there is no tabibu-step property', async () => {

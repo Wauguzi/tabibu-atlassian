@@ -145,7 +145,7 @@ reference, a test or disease, a county and times; no name, contact, clinical not
 | ID | Description | Feature | Severity | Linked record |
 |---|---|---|---|---|
 | KI-1 | Each Rovo agent is listed twice in the chat's agent list | Rovo | Low | [CRQ-0002 §9](../../crq/reports/CRQ-0002-atlassian-bridge-and-forge-app.md#9-post-implementation-review) |
-| KI-2 | The checklist trigger reads a property on every lab item status change, which it then ignores | Forge | Low | CRQ-0002 |
+| KI-2 | Fixed: the checklist trigger read a property on every lab item status change; it now skips other projects before any call (to confirm after the forge deploy) | Forge | Low | CRQ-0002 §1.7 |
 | KI-3 | The issue panel names no destination, because the web build that would receive a deep link is not part of the app's entry | Forge | Low | [Atlassian bridge §8](../../architecture/reports/atlassian_bridge.md#8-known-limits) |
 
 ## 7. Sign-off

@@ -7,6 +7,7 @@ export interface WriteBackDeps {
   send(body: string): Promise<number>; // the remote's status code
   now(): Date;
   log(line: string): void;
+  outbreakProjectKey(): Promise<string | undefined>;
 }
 
 export interface IssueUpdatedEvent {
@@ -83,6 +84,12 @@ export async function onIssueUpdated(event: IssueUpdatedEvent, deps: WriteBackDe
     return;
   }
   const key = rawKey;
+  // Other projects' status changes are not this trigger's business: filter
+  // on the key's prefix before any Jira call, and say nothing.
+  const outbreakKey = (await deps.outbreakProjectKey())?.trim().toUpperCase();
+  if (outbreakKey === undefined || key.slice(0, key.lastIndexOf('-')) !== outbreakKey) {
+    return;
+  }
   const stop = (reason: string): void => deps.log(`write-back ${key}: ${reason}`);
 
   const stepRes = await deps.jira.call('GET', route`/rest/api/3/issue/${key}/properties/tabibu-step`);
