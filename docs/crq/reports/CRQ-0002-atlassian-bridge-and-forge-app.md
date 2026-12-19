@@ -167,8 +167,7 @@ functions.
    README section and threat-model rows T-25 to T-30.
 6. Patient services triage, saving its reply as an internal comment.
 7. The delivered-alert row, found on the live loop.
-8. To come: the write-back triggers, the checklist timeline
-   and the live loop from the app.
+8. To come: the write-back triggers and the checklist timeline.
 
 ## 7. Testing & verification evidence
 
@@ -180,8 +179,8 @@ functions.
 | `make test` | Pass — 3,986 |
 | `make spell` | Pass — 1,185 files, 0 issues |
 | Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check and the delivered-alert row's server copy each fail a test when broken |
-| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release |
-| Certification | Open: rules and functions deployed and the demo site paired on 19 December; the lab loop from the app ran on 19 December; the outbreak loop from the app is still to run |
+| Manual run (demo site) | Pass — Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
+| Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
 
 ## 8. Approval
 
