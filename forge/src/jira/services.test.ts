@@ -54,6 +54,7 @@ class FakeJira implements JiraClient {
     { id: 'done-id', toCategory: 'done' },
   ];
   failPriorityWith400 = false;
+  createFailures: { status: number }[] = [];
   private seq = 100;
 
   constructor(private readonly log?: string[]) {}
@@ -174,6 +175,10 @@ class FakeJira implements JiraClient {
 
   private createServiceRequest(body: unknown): JiraResponse {
     assert.ok(isRecord(body));
+    const failure = this.createFailures.shift();
+    if (failure) {
+      return { status: failure.status, body: { errorMessages: ['create refused DO-NOT-LOG-MARKER'] } };
+    }
     this.seq += 1;
     const key = `SD-${this.seq}`;
     this.issues.push({ key, statusCategory: 'new', property: undefined, labels: [] });
@@ -401,6 +406,68 @@ describe('applyRequestCreated', () => {
     assert.ok(create);
     assert.equal(bodyRecord(create)['requestTypeId'], '99');
     assertBodyHygiene(fake, e);
+  });
+
+  it('retries a 400 on the mapped type once under the fallback type, logging category and status only', async () => {
+    const fake = new FakeJira();
+    fake.createFailures = [{ status: 400 }];
+    const cfg = { ...CFG, requestTypeIds: { ResultLate: '99' } };
+    const e = requestEvent();
+    const logs: string[] = [];
+    assert.equal(
+      await applyRequestCreated(fake, new FakeRequestIndex(), new FakeLabIndex(), cfg, e, (line) => logs.push(line)),
+      'created',
+    );
+    const creates = fake.calls.filter((call) => call.method === 'POST' && call.path === '/rest/servicedeskapi/request');
+    assert.equal(creates.length, 2);
+    assert.equal(bodyRecord(creates[0] as RecordedCall)['requestTypeId'], '99');
+    assert.deepEqual(bodyRecord(creates[1] as RecordedCall), {
+      serviceDeskId: '42',
+      requestTypeId: '7',
+      requestFieldValues: {
+        summary: `Result is late · ${REQUEST_REF}`,
+        description: templateFor('ResultLate').text,
+      },
+    });
+    assert.deepEqual(logs, [
+      'request type for ResultLate refused the request (status 400); retrying under the fallback type',
+    ]);
+    assert.doesNotMatch(logs.join('\n'), /DO-NOT-LOG-MARKER|create refused/);
+    assert.equal(fake.issues.length, 1);
+    assertBodyHygiene(fake, e);
+  });
+
+  it('makes no retry on a 400 when no type is mapped for the category', async () => {
+    const fake = new FakeJira();
+    fake.createFailures = [{ status: 400 }];
+    const error = await captureError(async () => {
+      await applyRequestCreated(fake, new FakeRequestIndex(), new FakeLabIndex(), CFG, requestEvent(), (line) => line);
+    });
+    assert.match(error.message, /create service request failed with status 400/);
+    assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
+  });
+
+  it('makes no retry on a 500 on the mapped type', async () => {
+    const fake = new FakeJira();
+    fake.createFailures = [{ status: 500 }];
+    const cfg = { ...CFG, requestTypeIds: { ResultLate: '99' } };
+    const error = await captureError(async () => {
+      await applyRequestCreated(fake, new FakeRequestIndex(), new FakeLabIndex(), cfg, requestEvent(), (line) => line);
+    });
+    assert.match(error.message, /create service request failed with status 500/);
+    assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
+  });
+
+  it('makes exactly two create calls when both attempts answer 400', async () => {
+    const fake = new FakeJira();
+    fake.createFailures = [{ status: 400 }, { status: 400 }];
+    const cfg = { ...CFG, requestTypeIds: { ResultLate: '99' } };
+    const error = await captureError(async () => {
+      await applyRequestCreated(fake, new FakeRequestIndex(), new FakeLabIndex(), cfg, requestEvent(), (line) => line);
+    });
+    assert.match(error.message, /create service request failed with status 400/);
+    assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 2);
+    assert.equal(fake.issues.length, 0);
   });
 
   it('refuses a bad mapped request type id before any call, even for another category', async () => {

@@ -159,6 +159,10 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   `read:requesttype:jira-service-management` and `write:requesttype:jira-service-management`,
   which the create endpoint names. A failed create logs the type's name and status, never the
   body, and the fallback prefers a general or question type to a help one.
+- **A request is never lost to a request type's form.** A type created through the API carries a
+  Summary-only form, and JSM refuses a description on it with a 400. On a 400 from a mapped type
+  the create retries once under the desk's own type, logging the category and the status only,
+  never either body; any other failure, or a second 400, fails as before.
 - **A decided alert's links open the Alert sent screen.** "Alert to review" opened the review
   screen, which showed "The requested data was not found." once the alert was approved. An
   approved or delivered alert now replaces that screen with Alert sent, whether the bloc held it on
@@ -242,10 +246,10 @@ functions.
 |---|---|
 | `make functions-test` | Pass — lint, build and 746 emulator tests |
 | `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
-| `make forge-check` | Pass — typecheck, lint, 178 tests, `forge lint` |
+| `make forge-check` | Pass — typecheck, lint, 182 tests, `forge lint` |
 | `make test` | Pass — 4,016 |
 | `make spell` | Pass — 1,206 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, the spinner's Android stroke, and the pull-to-refresh arc each fail a test when broken |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the create's retry under the fallback type, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, the spinner's Android stroke, and the pull-to-refresh arc each fail a test when broken |
 | Manual run (demo site) | Pass — a checklist step ticked and unticked on TOUT-62, stored as done and then not done with the counts out of eleven; Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
 

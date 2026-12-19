@@ -275,6 +275,7 @@ export async function applyRequestCreated(
   labs: IssueIndex,
   cfg: ServicesConfig,
   e: Envelope<'service.requestCreated'>,
+  log: (line: string) => void = (line) => console.log(line),
 ): Promise<'created' | 'exists'> {
   requireConfig(cfg);
   requireRef(e.payload.requestRef);
@@ -287,14 +288,25 @@ export async function applyRequestCreated(
   if (existing) {
     return 'exists';
   }
-  const created = await callOk(jira, 'POST', route`/rest/servicedeskapi/request`, 'create service request', {
+  const mappedId = cfg.requestTypeIds?.[payload.category];
+  const createBody = (requestTypeId: string): Record<string, unknown> => ({
     serviceDeskId: cfg.serviceDeskId,
-    requestTypeId: cfg.requestTypeIds?.[payload.category] ?? cfg.requestTypeId,
+    requestTypeId,
     requestFieldValues: {
       summary: `${categoryLabel(payload.category)} · ${payload.requestRef}`,
       description: payload.text,
     },
   });
+  let createdRes = await jira.call('POST', route`/rest/servicedeskapi/request`, createBody(mappedId ?? cfg.requestTypeId));
+  // A type created through the API carries a Summary-only form, so JSM can
+  // refuse the description with a 400. A request is never lost to that: one
+  // retry under the desk's own type files it. The log carries the category
+  // and the status only, never either body.
+  if (createdRes.status === 400 && mappedId !== undefined) {
+    log(`request type for ${payload.category} refused the request (status 400); retrying under the fallback type`);
+    createdRes = await jira.call('POST', route`/rest/servicedeskapi/request`, createBody(cfg.requestTypeId));
+  }
+  const created = ok(createdRes, 'create service request').body;
   const key = createdIssueKey(created, 'create service request');
   await requests.set(payload.requestRef, 'request', key);
   const property: TabibuProperty = {

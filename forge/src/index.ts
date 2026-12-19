@@ -139,7 +139,7 @@ const apply = dispatcher(
     },
     'service.requestCreated': async (e) => {
       const cfg = await servicesConfig(e.source);
-      if (cfg) log(`request ${await applyRequestCreated(asAppJira, kvsRequestIndex, kvsIssueIndex, cfg, e)}`);
+      if (cfg) log(`request ${await applyRequestCreated(asAppJira, kvsRequestIndex, kvsIssueIndex, cfg, e, log)}`);
     },
     'service.statusChanged': async (e) => {
       const cfg = await servicesConfig(e.source);
@@ -283,4 +283,5 @@ export const onIssueUpdated = (event: IssueUpdatedEvent): Promise<void> =>
       ).status,
     now: () => new Date(),
     log,
+    outbreakProjectKey: async () => (await kvsConfig.outbreak())?.projectKey,
   });
