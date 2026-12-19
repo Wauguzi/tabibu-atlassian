@@ -127,6 +127,12 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   alert in Tabibu, so its counts sit under a reference nothing reads, in a collection no client
   can read.
 
+- **The approver reads it back.** `atlassianChecklistProgress` lets an alert approver ask how far
+  the checklist has come for one alert. It checks the caller as the `alerts` rule does, computes
+  the alert's keyed reference, reads the write-back on active sites only, and returns the counts
+  and the eleven known step keys, each with a boolean and a time. The rules are unchanged: the
+  write-backs stay unreadable to every client. The app's screen for it is still to come.
+
 ### 1.7 Fixes from the live loop
 
 - **A delivered alert's inbox row shows its names.** The row carries the disease and county ids,
@@ -198,12 +204,12 @@ functions.
 
 | Check | Result |
 |---|---|
-| `make functions-test` | Pass — lint, build and 731 emulator tests |
+| `make functions-test` | Pass — lint, build and 740 emulator tests |
 | Rules tests | Pass — 252 |
 | `make forge-check` | Pass — typecheck, lint, 178 tests, `forge lint` |
 | `make test` | Pass — 3,986 |
 | `make spell` | Pass — 1,185 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check the delivered-alert row's server copy the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log each fail a test when broken |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check the delivered-alert row's server copy the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, and the progress callable's approver check and step filter each fail a test when broken |
 | Manual run (demo site) | Pass — a checklist step ticked and unticked on TOUT-62, stored as done and then not done with the counts out of eleven; Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
 

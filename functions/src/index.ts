@@ -47,6 +47,7 @@ import {
   type PublishDeps,
 } from './atlassian-publish';
 import { handleRemote, JWKS_URL, KeySet } from './atlassian-remote';
+import { atlassianChecklistProgressHandler } from './atlassian-progress';
 import { Deps as DomainDeps } from './case-support';
 import { callerOf, type Caller } from './common';
 import {
@@ -528,4 +529,13 @@ export const atlassianRemote = onRequest(
     );
     res.status(out.status).json(out.body);
   },
+);
+
+// The approver's read of the checklist Jira wrote back; the write-backs stay server-only.
+export const atlassianChecklistProgress = onCall({ secrets: [atlassianRefKey] }, async (request) =>
+  atlassianChecklistProgressHandler(
+    { db: getFirestore(), refKey: atlassianRefKey.value() },
+    callerOf(request),
+    request.data,
+  ),
 );

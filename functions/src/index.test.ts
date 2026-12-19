@@ -22,6 +22,7 @@ describe('index secret bindings', () => {
       if (secretsOf(fn).length > 0) bound[name] = secretsOf(fn);
     }
     assert.deepEqual(bound, {
+      atlassianChecklistProgress: ['ATLASSIAN_REF_KEY'],
       atlassianOnCaseWritten: ['ATLASSIAN_REF_KEY'],
       atlassianOnPublicAlertWritten: ['ATLASSIAN_REF_KEY'],
       createShareCode: ['SHARE_CODE_KEY'],

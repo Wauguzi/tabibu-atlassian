@@ -39,7 +39,8 @@ Remote, and `atlassianRemote` verifies the invocation token before it stores any
 What it stores is counts and outcomes, never text, so a write-back can confirm that an
 incident was answered without carrying a word of it. Today its one caller is a trigger
 on a checklist sub-task's status: it sends the alert reference, the step key and the
-counts done, and nothing it reads from the work item.
+counts done, and nothing it reads from the work item. An alert approver reads those
+counts back through `atlassianChecklistProgress`; no client reads the write-backs.
 
 ## 3. What may leave Firebase
 
