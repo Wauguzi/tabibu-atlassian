@@ -83,6 +83,19 @@ class AlertFirebase {
         ].where((alert) => alert.isApprovedOrDelivered).toList();
       });
 
+  /// The last checklist tick time for one alert, live from its signal doc.
+  /// A missing doc gives an empty string; errors map like [_guard]'s.
+  Stream<String> watchChecklistSignal(String alertUid) => _firestore
+      .collection('alertChecklistSignals')
+      .doc(alertUid)
+      .snapshots()
+      .map((snap) {
+        final data = snap.data();
+        final at = data?['at'];
+        return at is String ? at : '';
+      })
+      .handleError((Object e, StackTrace _) => throw _toAppError(e));
+
   /// One working alert by id, server source.
   Future<AlertModel?> fetchAlert(String alertUid) =>
       _guard('Fetch alert', () async {

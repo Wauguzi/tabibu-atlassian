@@ -23,6 +23,7 @@ describe('index secret bindings', () => {
     }
     assert.deepEqual(bound, {
       atlassianChecklistProgress: ['ATLASSIAN_REF_KEY'],
+      atlassianRemote: ['ATLASSIAN_REF_KEY'],
       atlassianOnCaseWritten: ['ATLASSIAN_REF_KEY'],
       atlassianOnPublicAlertWritten: ['ATLASSIAN_REF_KEY'],
       createShareCode: ['SHARE_CODE_KEY'],

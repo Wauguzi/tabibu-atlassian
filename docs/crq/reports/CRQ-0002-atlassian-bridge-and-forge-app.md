@@ -136,6 +136,13 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   of the eleven steps are done and which, each ticked step with its time, under the note that the
   county team ticks the steps in Jira. It is display only, in English and Kiswahili, with a quiet
   line and Retry if the read fails.
+- **The checklist updates live.** After storing a tick, the endpoint finds the owning alert among
+  the fifty most recently decided, approved or delivered, by its keyed reference, and sets
+  `alertChecklistSignals/{alertUid}` to its own receive time, nothing else. The alert is never
+  written, since that would run delivery and the mirror again. Approvers may read the signal and
+  nobody may write it (RT-206). The screen watches it and re-reads the counts through the
+  callable, keeping the last counts on screen; Refresh stays as the fallback. A failed signal is
+  logged without the reference and leaves the 200, and demo references match nothing.
 
 ### 1.7 Fixes from the live loop
 
@@ -217,17 +224,18 @@ functions.
 7. The fixes from the live loop: the delivered-alert row, the incident comment times and the request types.
 8. The checklist write-back from Jira to Firebase.
 9. The checklist timeline in the app.
+10. The checklist updating live on a tick in Jira.
 
 ## 7. Testing & verification evidence
 
 | Check | Result |
 |---|---|
-| `make functions-test` | Pass — lint, build and 740 emulator tests |
-| Rules tests | Pass — 252 |
+| `make functions-test` | Pass — lint, build and 746 emulator tests |
+| `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
 | `make forge-check` | Pass — typecheck, lint, 178 tests, `forge lint` |
 | `make test` | Pass — 3,998 |
 | `make spell` | Pass — 1,185 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, and the home tile's recent alert and the approval heading it, and the search glyph's missing image node each fail a test when broken |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, and the checklist signal on the server and in the bloc each fail a test when broken |
 | Manual run (demo site) | Pass — a checklist step ticked and unticked on TOUT-62, stored as done and then not done with the counts out of eleven; Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
 | Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
 

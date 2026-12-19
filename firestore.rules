@@ -3,10 +3,10 @@ rules_version = '2';
 // ════════════════════════════════════════════════════════════════════════════
 // TABIBU: FIRESTORE SECURITY RULES
 // Information security review document
-// Last updated : 2026-11-15
+// Last updated : 2026-12-19
 // Prepared by  : Engineering (Theo)
 // Review target: the pull request reviewer and Greptile, before each deploy
-// Emulator test: make rules-test → 248 passing (RT-1..RT-202 + matrix 15 client payloads)
+// Emulator test: make rules-test → 253 passing (RT-1..RT-206 + matrix 15 client payloads)
 // Threat model  : docs/security/reports/firebase_and_ai_service_threat_model.md
 // Architecture  : docs/architecture/reports/mobile_architecture.md
 // Storage rules : storage.rules, same suite
@@ -62,6 +62,7 @@ rules_version = '2';
 //   publicAlerts/{a}/doctor/brief        clinician brief
 //   atlassianInstallations/{i}           paired Atlassian sites (server-only)
 //   atlassianWriteBacks/{w}              checklist progress, QA outcomes (server-only)
+//   alertChecklistSignals/{a}            last checklist tick time (approvers read)
 //
 // ── 3. ACTOR MODEL ──────────────────────────────────────────────────────────
 //
@@ -699,6 +700,11 @@ service cloud.firestore {
     // The Atlassian bridge: a paired site's web trigger URL and secret, and what came back.
     match /atlassianInstallations/{id} { allow read, write: if false; }
     match /atlassianWriteBacks/{id} { allow read, write: if false; }
+
+    match /alertChecklistSignals/{alertUid} {
+      allow read: if signedIn() && isAlertApprover();
+      allow write: if false;
+    }
 
     match /modelSignals/{day} {
       allow read: if signedIn() && isAdmin();

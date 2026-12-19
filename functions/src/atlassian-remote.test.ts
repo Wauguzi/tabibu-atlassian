@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 
+import { refOf } from './atlassian-events';
 import { emulatorDeps, resetEmulators } from './emulator.test-support';
 import { INSTALLATIONS } from './atlassian-publish';
 import {
+  CHECKLIST_SIGNALS,
   FIT_ISSUER,
   FORGE_APP_ID,
   handleRemote,
@@ -53,21 +55,35 @@ const tick = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function deps(): { deps: RemoteDeps; logs: string[] } {
+function deps(refKey = ''): { deps: RemoteDeps; logs: string[] } {
   const logs: string[] = [];
-  return { deps: { db: emulatorDeps().db, now: () => NOW, log: (l) => logs.push(l) }, logs };
+  return { deps: { db: emulatorDeps().db, now: () => NOW, log: (l) => logs.push(l), refKey }, logs };
 }
 
 const keys = () => new KeySet(async () => jwks);
 
-async function call(body: unknown, token = fit(), method = 'POST') {
-  const { deps: d, logs } = deps();
+async function call(body: unknown, token = fit(), method = 'POST', custom?: { deps: RemoteDeps; logs: string[] }) {
+  const { deps: d, logs } = custom ?? deps();
   const out = await handleRemote(
     { method, authorization: `Bearer ${token}`, rawBody: Buffer.from(JSON.stringify(body)) },
     keys(),
     d,
   );
   return { ...out, logs };
+}
+
+const REF_KEY = 'test-ref-key';
+
+async function seedAlert(uid: string, status: string): Promise<void> {
+  await emulatorDeps().db.collection('alerts').doc(uid).set({
+    status,
+    decidedAt: '2026-12-19T00:00:00.000Z',
+  });
+}
+
+async function signals(): Promise<Record<string, unknown>[]> {
+  const snap = await emulatorDeps().db.collection(CHECKLIST_SIGNALS).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
 async function pair(active = true) {
@@ -179,6 +195,74 @@ describe('atlassian-remote', () => {
     const out = await call({ op: 'service.reply', requestRef: 'req_0123456789abcdef', at: '2026-12-18T11:00:00.000Z' });
     assert.equal(out.status, 202);
     assert.deepEqual(await writeBacks(), []);
+  });
+
+  it('signals only the matching approved alert, with only the receive time', async () => {
+    await seedAlert('a1', 'Approved');
+    const out = await call(tick({ alertRef: refOf(REF_KEY, 'alert', 'a1') }), fit(), 'POST', deps(REF_KEY));
+    assert.equal(out.status, 200);
+    const docs = await signals();
+    assert.equal(docs.length, 1);
+    assert.equal(docs[0]?.id, 'a1');
+    assert.deepEqual(Object.keys(docs[0] ?? {}).sort(), ['at', 'id']);
+    assert.equal(docs[0]?.at, NOW.toISOString());
+  });
+
+  it('signals no rejected alert with the same ref', async () => {
+    await seedAlert('a1', 'Rejected');
+    const out = await call(tick({ alertRef: refOf(REF_KEY, 'alert', 'a1') }), fit(), 'POST', deps(REF_KEY));
+    assert.equal(out.status, 200);
+    assert.deepEqual(await signals(), []);
+  });
+
+  it('signals nothing for an unknown ref', async () => {
+    await seedAlert('a1', 'Approved');
+    const out = await call(tick({ alertRef: refOf(REF_KEY, 'alert', 'demo-only') }), fit(), 'POST', deps(REF_KEY));
+    assert.equal(out.status, 200);
+    assert.deepEqual(await signals(), []);
+  });
+
+  it('signals nothing without a ref key, but still stores the tick', async () => {
+    await seedAlert('a1', 'Approved');
+    const out = await call(tick({ alertRef: refOf(REF_KEY, 'alert', 'a1') }));
+    assert.equal(out.status, 200);
+    assert.deepEqual(await signals(), []);
+    assert.equal((await writeBacks()).length, 1);
+  });
+
+  it('still returns 200 with the tick stored when the signal write throws', async () => {
+    await seedAlert('a1', 'Approved');
+    const real = emulatorDeps().db;
+    const throwing = new Proxy(real, {
+      get(target, prop) {
+        if (prop === 'collection') {
+          return (name: string) =>
+            name === CHECKLIST_SIGNALS
+              ? { doc: () => ({ set: async () => { throw new Error('signal write failed'); } }) }
+              : target.collection(name);
+        }
+        const value = Reflect.get(target, prop, target) as unknown;
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const custom = deps(REF_KEY);
+    custom.deps = { ...custom.deps, db: throwing as unknown as RemoteDeps['db'] };
+    const out = await call(tick({ alertRef: refOf(REF_KEY, 'alert', 'a1') }), fit(), 'POST', custom);
+    assert.equal(out.status, 200);
+    assert.equal((await writeBacks()).length, 1);
+    assert.deepEqual(out.logs, ['checklist signal failed']);
+  });
+
+  it('never signals for a QA outcome', async () => {
+    await seedAlert('a1', 'Approved');
+    const out = await call(
+      { op: 'qa.outcome', caseRef: CASE, outcome: 'PrereadMissed', at: '2026-12-18T11:05:00.000Z' },
+      fit(),
+      'POST',
+      deps(REF_KEY),
+    );
+    assert.equal(out.status, 200);
+    assert.deepEqual(await signals(), []);
   });
 });
 

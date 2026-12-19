@@ -7,9 +7,11 @@ import { createPublicKey, verify, type JsonWebKey, type KeyObject } from 'node:c
 
 import type { Firestore } from 'firebase-admin/firestore';
 
+import { refOf } from './atlassian-events';
 import { buildQuery, queryById } from './queries';
 
 export const WRITE_BACKS = 'atlassianWriteBacks';
+export const CHECKLIST_SIGNALS = 'alertChecklistSignals';
 /** From the developer console, never from the token: the FIT's audience must be this app. */
 export const FORGE_APP_ID = 'ari:cloud:ecosystem::app/2a1a9617-664e-46ee-b72c-4f85d913aaa8';
 export const FIT_ISSUER = 'forge/invocation-token';
@@ -39,6 +41,7 @@ export interface RemoteDeps {
   db: Firestore;
   now: () => Date;
   log: (line: string) => void;
+  refKey: string;
 }
 
 interface Fit {
@@ -216,6 +219,29 @@ async function store(db: Firestore, site: string, wb: WriteBack, receivedAt: str
   });
 }
 
+/**
+ * Points the owning alert's approvers at the tick just stored: one field with the
+ * server's receive time in `alertChecklistSignals/{alertUid}`, never the alert
+ * itself (writing it would fire delivery and the mirror, and could loop). Demo
+ * incidents have refs no alert owns, so they match nothing. A failure here is
+ * the caller's to log; the stored write-back stands either way.
+ */
+export async function signalApprovers(
+  deps: RemoteDeps,
+  wb: Extract<WriteBack, { op: 'checklist.progress' }>,
+  receivedAt: string,
+): Promise<void> {
+  if (deps.refKey === '') return;
+  const snap = await deps.db.collection('alerts').orderBy('decidedAt', 'desc').limit(50).get();
+  for (const doc of snap.docs) {
+    const status = doc.get('status');
+    if (status !== 'Approved' && status !== 'Delivered') continue;
+    if (refOf(deps.refKey, 'alert', doc.id) !== wb.alertRef) continue;
+    await deps.db.collection(CHECKLIST_SIGNALS).doc(doc.id).set({ at: receivedAt });
+    return;
+  }
+}
+
 export async function handleRemote(req: RemoteRequest, keys: KeySet, deps: RemoteDeps): Promise<RemoteResponse> {
   if (req.method !== 'POST') return { status: 405, body: {} };
   const raw = req.rawBody ?? Buffer.alloc(0);
@@ -238,6 +264,15 @@ export async function handleRemote(req: RemoteRequest, keys: KeySet, deps: Remot
     return { status: 400, body: {} };
   }
   if (wb.op === 'service.reply') return { status: 202, body: { stored: false } };
-  await store(deps.db, site, wb, deps.now().toISOString());
+  const receivedAt = deps.now().toISOString();
+  await store(deps.db, site, wb, receivedAt);
+  if (wb.op === 'checklist.progress') {
+    try {
+      await signalApprovers(deps, wb, receivedAt);
+    } catch {
+      // The write-back is stored; a failed signal must not change the 200.
+      deps.log('checklist signal failed');
+    }
+  }
   return { status: 200, body: { ok: true } };
 }

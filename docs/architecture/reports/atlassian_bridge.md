@@ -41,7 +41,10 @@ incident was answered without carrying a word of it. Today its one caller is a t
 on a checklist sub-task's status: it sends the alert reference, the step key and the
 counts done, and nothing it reads from the work item. An alert approver reads those
 counts back through `atlassianChecklistProgress`, on the Alert sent screen; no client
-reads the write-backs.
+reads the write-backs. So the screen updates without a refresh, the endpoint then sets
+`alertChecklistSignals/{alertUid}` to the time it received the tick. Approvers may read that
+one field, and the screen re-reads the counts when it changes. The alert itself is never
+written, so delivery and the mirror never run again.
 
 ## 3. What may leave Firebase
 

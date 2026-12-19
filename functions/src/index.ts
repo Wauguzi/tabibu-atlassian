@@ -520,12 +520,17 @@ const forgeKeys = new KeySet(async () => {
 
 // Forge's write-back door; it checks the Forge Invocation Token itself, so it stays public.
 export const atlassianRemote = onRequest(
-  { timeoutSeconds: 30, maxInstances: 5, invoker: 'public' },
+  { timeoutSeconds: 30, maxInstances: 5, invoker: 'public', secrets: [atlassianRefKey] },
   async (req, res) => {
     const out = await handleRemote(
       { method: req.method, authorization: req.get('authorization'), rawBody: req.rawBody },
       forgeKeys,
-      { db: getFirestore(), now: () => new Date(), log: (line) => logger.warn(line) },
+      {
+        db: getFirestore(),
+        now: () => new Date(),
+        log: (line) => logger.warn(line),
+        refKey: atlassianRefKey.value(),
+      },
     );
     res.status(out.status).json(out.body);
   },
