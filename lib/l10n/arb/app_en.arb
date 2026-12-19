@@ -3346,6 +3346,15 @@
     "@doctorHomeAlertTile": {
         "description": "Doctor home: alert tile title"
     },
+    "doctorHomeAlertLastSent": "Last sent · {county}",
+    "@doctorHomeAlertLastSent": {
+        "description": "Doctor home: alert tile body when nothing is waiting, naming the newest sent alert's county",
+        "placeholders": {
+            "county": {
+                "type": "String"
+            }
+        }
+    },
     "doctorHomeAlertNew": "{count, plural, =1{1 new} other{{count} new}}",
     "@doctorHomeAlertNew": {
         "description": "Doctor home: alert tile chip with the awaiting count",

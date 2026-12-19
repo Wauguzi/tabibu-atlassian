@@ -703,6 +703,7 @@
     "doctorHomeBookingsTile": "Maombi ya miadi",
     "doctorHomeNewToday": "{count, plural, =1{1 mpya leo} other{{count} mpya leo}}",
     "doctorHomeAlertTile": "Tahadhari ya kuidhinisha",
+    "doctorHomeAlertLastSent": "Iliyotumwa mwisho · {county}",
     "doctorHomeAlertNew": "{count, plural, =1{1 mpya} other{{count} mpya}}",
     "doctorHomeEmptyTitle": "Hakuna miadi bado",
     "doctorHomeEmptyBody": "Wagonjwa walio karibu na {facility} wanaweza kukupata sasa. Miadi mipya inaonekana hapa.",

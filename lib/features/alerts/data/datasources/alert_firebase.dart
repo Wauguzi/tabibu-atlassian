@@ -69,6 +69,20 @@ class AlertFirebase {
         ];
       });
 
+  /// The latest decided alerts, newest first, for the approver's home tile.
+  /// One ordered field, so no composite index is needed.
+  Future<List<AlertModel>> fetchRecentlyDecided() =>
+      _guard('Recently decided alerts', () async {
+        final snap = await _alerts
+            .orderBy('decidedAt', descending: true)
+            .limit(10)
+            .get(_server);
+        return [
+          for (final doc in snap.docs)
+            AlertModel.fromJson({'uid': doc.id, ...doc.data()}),
+        ].where((alert) => alert.isApprovedOrDelivered).toList();
+      });
+
   /// One working alert by id, server source.
   Future<AlertModel?> fetchAlert(String alertUid) =>
       _guard('Fetch alert', () async {

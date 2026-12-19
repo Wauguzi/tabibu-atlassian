@@ -57,15 +57,36 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
     AlertQueueRequested event,
     Emitter<AlertReviewState> emit,
   ) async {
-    emit(AlertReviewLoadInProgress(queue: state.queue, current: state.current));
+    emit(
+      AlertReviewLoadInProgress(
+        queue: state.queue,
+        recent: state.recent,
+        current: state.current,
+      ),
+    );
     try {
       final queue = await _alerts.fetchAwaitingDecision();
-      emit(AlertReviewLoadSuccess(queue: queue, current: state.current));
+      // The recent read only fills the home tile; its failure leaves the
+      // queue loaded, with nothing recent to show.
+      List<AlertModel> recent;
+      try {
+        recent = await _alerts.fetchRecentlyDecided();
+      } on Object catch (_) {
+        recent = const [];
+      }
+      emit(
+        AlertReviewLoadSuccess(
+          queue: queue,
+          recent: recent,
+          current: state.current,
+        ),
+      );
     } on Object catch (e) {
       emit(
         AlertReviewLoadFailure(
           error: _toAppError(e),
           queue: state.queue,
+          recent: state.recent,
           current: state.current,
         ),
       );
@@ -78,14 +99,32 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
   ) async {
     // Never show another alert's draft while this one loads.
     final shown = state.current?.uid == event.alertUid ? state.current : null;
-    emit(AlertReviewLoadInProgress(queue: state.queue, current: shown));
+    emit(
+      AlertReviewLoadInProgress(
+        queue: state.queue,
+        recent: state.recent,
+        current: shown,
+      ),
+    );
     try {
       final alert = await _alerts.fetchAlert(event.alertUid);
       if (alert == null) {
-        emit(AlertReviewLoadFailure(error: .dataNotFound, queue: state.queue));
+        emit(
+          AlertReviewLoadFailure(
+            error: .dataNotFound,
+            queue: state.queue,
+            recent: state.recent,
+          ),
+        );
         return;
       }
-      emit(AlertReviewLoadSuccess(queue: state.queue, current: alert));
+      emit(
+        AlertReviewLoadSuccess(
+          queue: state.queue,
+          recent: state.recent,
+          current: alert,
+        ),
+      );
       // Redrafted elsewhere (another approver, the script) or left by an
       // earlier poll: follow it here too until its draft is in.
       if (alert.statusValue == .drafting) {
@@ -96,6 +135,7 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
         AlertReviewLoadFailure(
           error: _toAppError(e),
           queue: state.queue,
+          recent: state.recent,
           current: shown,
         ),
       );
@@ -138,7 +178,13 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
       emit(_decisionFailure(.noInternet));
       return;
     }
-    emit(AlertDecisionInProgress(queue: state.queue, current: seen));
+    emit(
+      AlertDecisionInProgress(
+        queue: state.queue,
+        recent: state.recent,
+        current: seen,
+      ),
+    );
     try {
       await _alerts.requestAlertDraft(alertUid: seen.uid);
       unawaited(_analytics.logAlertRedraftRequested());
@@ -170,12 +216,19 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
             AlertReviewLoadFailure(
               error: .dataNotFound,
               queue: state.queue,
+              recent: state.recent,
               current: seen,
             ),
           );
           return;
         }
-        emit(AlertReviewLoadSuccess(queue: state.queue, current: next));
+        emit(
+          AlertReviewLoadSuccess(
+            queue: state.queue,
+            recent: state.recent,
+            current: next,
+          ),
+        );
         if (next.statusValue != .drafting) return;
       }
     } on Object catch (e) {
@@ -183,6 +236,7 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
         AlertReviewLoadFailure(
           error: _toAppError(e),
           queue: state.queue,
+          recent: state.recent,
           current: seen,
         ),
       );
@@ -220,7 +274,13 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
       emit(_decisionFailure(.noInternet));
       return;
     }
-    emit(AlertDecisionInProgress(queue: state.queue, current: seen));
+    emit(
+      AlertDecisionInProgress(
+        queue: state.queue,
+        recent: state.recent,
+        current: seen,
+      ),
+    );
     try {
       await _alerts.approveAlert(
         alertUid: seen.uid,
@@ -251,29 +311,40 @@ class AlertReviewBloc extends Bloc<AlertReviewEvent, AlertReviewState> {
         AlertDecisionSuccess(
           decision: decision,
           queue: queue,
+          recent: _withDecided(decided),
           current: decided,
         ),
       );
     } on Object catch (_) {
+      final decided = seen.copyWith(
+        status: switch (decision) {
+          .approve || .approveEdited => AlertStatus.approved.value,
+          .reject => AlertStatus.rejected.value,
+        },
+        decision: decision.value,
+      );
       emit(
         AlertDecisionSuccess(
           decision: decision,
           queue: queue,
-          current: seen.copyWith(
-            status: switch (decision) {
-              .approve || .approveEdited => AlertStatus.approved.value,
-              .reject => AlertStatus.rejected.value,
-            },
-            decision: decision.value,
-          ),
+          recent: _withDecided(decided),
+          current: decided,
         ),
       );
     }
   }
 
+  /// An approval heads the home tile at once, before the next queue read.
+  List<AlertModel> _withDecided(AlertModel decided) => [
+    if (decided.isApprovedOrDelivered) decided,
+    for (final alert in state.recent)
+      if (alert.uid != decided.uid) alert,
+  ];
+
   AlertDecisionFailure _decisionFailure(AppError error) => AlertDecisionFailure(
     error: error,
     queue: state.queue,
+    recent: state.recent,
     current: state.current,
   );
 }
