@@ -234,4 +234,5 @@ Open until each is done:
 
 - Architecture/design references: [architecture](../../architecture/reports/mobile_architecture.md), [Atlassian bridge](../../architecture/reports/atlassian_bridge.md), [threat model](../../security/reports/firebase_and_ai_service_threat_model.md)
 - Baseline: [CRQ-0001](./CRQ-0001-baseline.md)
+- UAT: [UAT-ITR-0002](../../testing/reports/UAT-ITR-0002-atlassian-bridge-2026-12-19.md)
 - Related Incident Report(s): none
