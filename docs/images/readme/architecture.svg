@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-<title>Tabibu for Atlassian</title>
+<title>Tabibu</title>
 <desc>Signed, de-identified events become Jira work, Rovo drafts and a person’s decision. Nothing clinical leaves Firebase.</desc>
 <style>@media (prefers-reduced-motion: reduce) { .dots { display: none; } }</style>
 <defs>
@@ -10,7 +10,7 @@
 </defs>
 <rect x="0" y="0" width="1600" height="900" rx="24" fill="#0E1A1F"/>
 
-<text x="64" y="76" font-size="30" fill="#F2F7F6" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu for Atlassian</text>
+<text x="64" y="76" font-size="30" fill="#F2F7F6" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu</text>
 <text x="64" y="106" font-size="16" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Signed, de-identified events become Jira work, Rovo drafts and a person’s decision. Nothing clinical leaves Firebase.</text>
 <rect x="40" y="140" width="520" height="660" rx="18" fill="#13242A" stroke="#2B4148" stroke-width="1.5"/>
 <rect x="60" y="126" width="174.8" height="28" rx="14" fill="#1E6B66"/>

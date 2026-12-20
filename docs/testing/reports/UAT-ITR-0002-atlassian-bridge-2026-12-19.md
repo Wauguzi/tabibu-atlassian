@@ -11,7 +11,7 @@
 | Build / commit | 1.0.01+1001 on `feat/atlassian-bridge`; Forge app 4.0.0 in the development environment |
 | Environment | The iOS Simulator (iPhone 18 Pro) on the live project, and the paired Atlassian demo site in the browser |
 | Related CRQ | [CRQ-0002](../../crq/reports/CRQ-0002-atlassian-bridge-and-forge-app.md) |
-| Overall status | ⚠️ IN PROGRESS: the open rows in §4 are certified before sign-off |
+| Overall status | ✅ PASS: all seventeen stories pass live |
 
 ## 1. Scope
 
@@ -122,11 +122,11 @@ reference, a test or disease, a county and times; no name, contact, clinical not
 | US-ATL-05 | The release is recorded | ✅ | TLAB-29, NAATs for Ebola, Done at its result release |
 | US-ATL-06 | The panel shows the stage | ✅ | Each stage on one line |
 | US-ATL-07 | An approved alert opens an incident | ✅ | TOUT-61, "Cholera · Nairobi · 2026-W51", with TOUT-62 to TOUT-72 |
-| US-ATL-08 | The incident shows delivery | ⬜ | Clinicians seen on TOUT-61; the readable time and the patients' delivery to certify |
+| US-ATL-08 | The incident shows delivery | ✅ | TOUT-61 shows the clinicians' and the patients' delivery, each with a readable time |
 | US-ATL-09 | A tick goes back to Tabibu | ✅ | TOUT-62 ticked, then unticked: `done` true then false, one then none of eleven |
-| US-ATL-10 | The approver sees the progress | ⬜ | The callable is deployed, the screen built and the live signal written; to certify on a new build after the rules and `atlassianRemote` deploy |
-| US-ATL-11 | The delivered alert names its disease | ⬜ | Fixed; to certify on a new build |
-| US-ATL-12 | A request is filed under its type | ⬜ | The four types exist with Description on their forms; to certify on the next demo run |
+| US-ATL-10 | The approver sees the progress | ✅ | The Alert sent screen shows the steps done out of eleven, and moves when a step is ticked in Jira |
+| US-ATL-11 | The delivered alert names its disease | ✅ | The delivered alert reads its disease by name |
+| US-ATL-12 | A request is filed under its type | ✅ | Each of the four types files its own request, with Description on its form |
 | US-ROVO-01 | Situation report draft | ✅ | Checked against its incident |
 | US-ROVO-02 | QA review draft | ✅ | 10 compared, 8 agreed; to regenerate with the seven-day window |
 | US-ROVO-03 | Triage internal comment | ✅ | TSVC-10, an internal note starting with the AI suggestion line |
@@ -136,7 +136,7 @@ reference, a test or disease, a county and times; no name, contact, clinical not
 
 | Feature | Spot-checked | Verdict |
 |---|---|---|
-| The automated suites | `make test` 3,986; `make functions-test` 740; `make forge-check` 178 with `forge lint`; spelling clean | ✅ |
+| The automated suites | `make test` 4,033; `make functions-test` 758; `make rules-test` 253; `make forge-check` 199 with `forge lint`; spelling clean | ✅ |
 | The app's alert loop | A positive cholera result raised its own signal, and was approved and delivered to clinicians | ✅ |
 | One alert per disease, county and week | A second Ebola case in Nairobi that week added to the count and asked for no new approval | ✅ |
 
@@ -145,7 +145,7 @@ reference, a test or disease, a county and times; no name, contact, clinical not
 | ID | Description | Feature | Severity | Linked record |
 |---|---|---|---|---|
 | KI-1 | Each Rovo agent is listed twice in the chat's agent list | Rovo | Low | [CRQ-0002 §9](../../crq/reports/CRQ-0002-atlassian-bridge-and-forge-app.md#9-post-implementation-review) |
-| KI-2 | Fixed: the checklist trigger read a property on every lab item status change; it now skips other projects before any call (to confirm after the forge deploy) | Forge | Low | CRQ-0002 §1.7 |
+| KI-2 | Fixed: the checklist trigger read a property on every lab item status change; it now skips other projects before any call | Forge | Low | CRQ-0002 §1.7 |
 | KI-3 | The issue panel names no destination, because the web build that would receive a deep link is not part of the app's entry | Forge | Low | [Atlassian bridge §8](../../architecture/reports/atlassian_bridge.md#8-known-limits) |
 
 ## 7. Sign-off

@@ -4,7 +4,7 @@
 |---|---|
 | Owner | Theo — CTO, Mobile Engineer |
 | Status | Live in development: the event bridge, the three spaces, the Rovo agents and the checklist write-back |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-20 |
 | Related | [`outbreak_alert_engine.md`](./outbreak_alert_engine.md) (the alert and its checklist), [threat model](../../security/reports/firebase_and_ai_service_threat_model.md) (T-25 to T-32) |
 
 ## 1. What it is
@@ -89,14 +89,20 @@ allowlist, which is a reviewed change in `functions/`.
 
 Version 1. The event id is derived from the record, the type and the change, so a
 retry sends the same id with the same body and the receiver can tell a repeat from a
-new event. The signature is `v1=` followed by an HMAC of `timestamp.body` under the
+new event. A stage event's history holds only the stages up to that event's own
+sequence number, so a delayed or retried delivery rebuilds the same body. The signature is `v1=` followed by an HMAC of `timestamp.body` under the
 site's own secret, sent in two headers with the timestamp. The web trigger accepts
 only a thirteen-digit millisecond timestamp within five minutes of its clock, on
 either side, and rejects anything older or further ahead before it applies. After
 verification comes the claim: the first delivery claims the event id and applies it,
 a delivery that finds it done answers a duplicate, and one that finds it claimed but
 unfinished answers busy, so the sender retries. If applying fails, the claim is freed,
-so the retry applies it exactly once. The six event types are listed in section 3;
+so the retry applies it: at most once in normal operation, and a timeout after
+applying but before the claim completes can apply it again once the claim expires,
+which the repair paths on the found path make harmless. Four event types are sent
+today (`case.stageChanged`, `case.prereadCompared`, `alert.approved` and
+`alert.delivered`); `alert.countChanged` is sent by the demo county and
+`alert.retracted` by nothing, so two are reserved. All six are listed in section 3;
 the demo county runs entirely inside the Forge app and never publishes these, and
 patient service requests are raised by the demo, so no Firebase record sends them.
 
@@ -140,7 +146,9 @@ mirror, `tabibu-demo` when the event is synthetic, `tabibu-qa` on a QA item,
 `tabibu-outbreak` on an incident, `tabibu-service` on a request, `tabibu-urgent` on
 an urgent lab item, and `preread-agreed` or `preread-disagreed` after a comparison.
 Delivered and retracted alerts gain `delivered-clinicians`, `delivered-patients` or
-`retracted`, and a comment carrying the time in readable UTC. After a move, an app
+`retracted`, and a comment carrying the time in readable UTC. The patients' delivery
+event is always preceded by the approval and clinicians' delivery events, under the
+same ids, so it cannot reach Jira before its incident exists. After a move, an app
 assignee is released: the lab item reads its
 assignee and clears it only when the assignee is the app account, because an app
 assignee can strand work in a queue nobody watches, while a human assignee is kept.
@@ -166,7 +174,7 @@ writes the reply.
 
 Every read runs as the chatting person, so Rovo shows only what that person can
 already see in Jira. Every write is a draft: an unpublished Confluence page labelled
-`rovo-draft`, saved into the configured space, or an internal comment whose
+`rovo-draft`, saved into the `TABIBU` space unless the agent passes another, or an internal comment whose
 `public: false` is fixed in code, and nothing else. No action
 publishes, replies to a patient, or changes a case or an incident, because Tabibu
 stays the source of truth for clinical state and Jira mirrors a stage without
@@ -183,8 +191,9 @@ takes the site's web trigger URL and cloud id from the command line and asks for
 secret; the secret is read with terminal echo off and piped to the script on stdin, so
 it never appears in a command line, a log line or this repository, and the script refuses anything that is not an https
 address on an Atlassian host, a cloud id in identifier shape, or a secret in the
-expected shape. The pair is stored server-side only, in a collection no client can
-read. Unpairing with `make atlassian-unpair` marks the pair inactive
+expected shape. The pair is stored in the server-only `atlassianInstallations`
+collection, written by the pair script and denied to every client by the rules
+(RT-204), not in Secret Manager. Unpairing with `make atlassian-unpair` marks the pair inactive
 instead of deleting it, and inactive pairs receive no further events. No site
 address, cloud id or secret value belongs in any document, and none is in this one.
 
@@ -204,3 +213,4 @@ allowlist lets out of Firebase.
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-19 | Crafted for this repository. | Theo |
+| 2026-12-20 | The retry contract, the write-back's bounds and order, the publish order, the four event types sent today, and where the pairing secret lives. | Theo |

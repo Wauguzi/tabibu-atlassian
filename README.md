@@ -4,7 +4,7 @@
 
 # Tabibu
 
-<sub><b>for Atlassian</b> · Jira · Jira Service Management · Confluence · Rovo · built on Forge</sub>
+<sub>A Forge app for Jira · Jira Service Management · Confluence · Rovo</sub>
 
 ![coverage][coverage_badge]
 [![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
@@ -62,7 +62,7 @@ through without any real record.
 |---|---|---|---|---|---|
 | Tabibu Lab | Jira | The case queue, mirrored from case stages, plus a QA item when a pre-read disagrees with the signed report | Lab QA analyst | A quality review, as an unpublished Confluence page | The pathologist signs in Tabibu; a person publishes the review |
 | Tabibu Outbreaks | Jira | One incident per released alert, with the response steps as sub-tasks | Outbreak coordinator | A situation report, as an unpublished Confluence page | The approver releases the alert in Tabibu; the county team ticks steps in Jira; a person publishes the report |
-| Tabibu Patient Services | Jira Service Management | Patient requests under fixed templates, each under its own request type | Patient services triage | A suggested reply, as an internal comment | A staff member reads the suggestion and writes the reply |
+| Tabibu Patient Services | Jira Service Management | Patient requests under fixed templates, each under its own request type or the desk's own type when a form refuses it | Patient services triage | A suggested reply, as an internal comment | A staff member reads the suggestion and writes the reply |
 
 When the county team ticks a response step on an incident in Jira, the approving doctor's
 Alert sent screen in Tabibu updates live, carrying counts only.
@@ -341,7 +341,7 @@ set up outside the code, and none of them is a key in the repository:
 | What | Where | Notes |
 |---|---|---|
 | Functions flags | `functions/.env`, copied from [`functions/.env.example`](functions/.env.example) | `ALERTS_SYNTHETIC=true` keeps every outbreak alert a demo alert, for demo accounts and the demo topics only; `ALERT_PATIENT_DELAY_MIN` is the gap between clinicians and patients. Flags only, git-ignored |
-| The one server secret | Secret Manager, `SHARE_CODE_KEY` | The share-code HMAC key, set with `firebase functions:secrets:set SHARE_CODE_KEY` |
+| The server secrets | Secret Manager, `SHARE_CODE_KEY` and `ATLASSIAN_REF_KEY` | The share-code HMAC key, and the key behind every opaque reference and event id sent to Atlassian; set each with `firebase functions:secrets:set <name>` |
 | Model access | IAM | The functions' service account holds Vertex AI User; Gemini is called with its own credentials, so there is no model key |
 | Switches and model ids | Remote Config, two templates | The **server** template gates the AI jobs and alert delivery (defaults in `functions/src/config.ts`, failing closed); the **client** template decides what the app shows (defaults in `lib/core/constants/remote_config_defaults.dart`). A kill switch is flipped in both, server first |
 | Prompt templates | Firebase AI Logic, in the console | One per file in [`prompts/`](prompts/), saved under the file's name and locked; a new version is a new id |

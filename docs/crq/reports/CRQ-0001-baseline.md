@@ -163,7 +163,7 @@ not undone by accident.
 
 ## 2. Business justification
 
-Tabibu for Atlassian brings Tabibu's care workflow into the tools a lab, a county and a front
+Tabibu brings its care workflow into the tools a lab, a county and a front
 desk already use. A clean baseline with its own project, id and key keeps its data and builds
 separate from any other installation, and keeps Google Sign-In configurable for the new id.
 

@@ -290,20 +290,24 @@ functions.
     README catch up with the fixes above.
 12. Diagrams: an animated architecture in the README and four static loops under
     `docs/images/submission/`, with the README reordered so the Atlassian section comes first.
+13. The pre-review pass: the Alert sent screen's truth and the live checklist, one retry
+    contract, the write-back's order, the publish order, the agents' clock, and the docs and
+    UAT record brought level with the code. The app is called Tabibu throughout.
 
 ## 7. Testing & verification evidence
 
 | Check | Result |
 |---|---|
-| `make functions-test` | Pass — lint, build and 746 emulator tests |
+| `make functions-test` | Pass — lint, build and 758 emulator tests |
 | `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
-| `make forge-check` | Pass — typecheck, lint, 185 tests, `forge lint` |
+| `make forge-check` | Pass — typecheck, lint, 199 tests, `forge lint` |
 | Forge security review | Pass — no confirmed finding on 19 December (FSRT 0; OpenGrep 5 leads, all false positives on triage: the web trigger's HMAC sits in a helper, a queue consumer, local or handle-only module state, and a JQL built from stored config and a 0–14 integer). `prosemirror-view` below 1.42.3, through Forge's UI Kit packages (GHSA-c8x8-7fp4-3x9w, an editor paste XSS; this app has no editor), is pinned to 1.42.3 with an npm override; `npm audit` on the production dependencies then reports 0 |
-| `make test` | Pass — 4,016 |
-| `make spell` | Pass — 1,206 files, 0 issues |
-| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the create's retry under the fallback type, the trigger's project filter, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, the spinner's Android stroke, and the pull-to-refresh arc each fail a test when broken |
+| `make test` | Pass — 4,033 |
+| `make spell` | Pass — 1,208 files, 0 issues |
+| Red proofs | The draft's `status`, the escaping, the demo marker (from the incident and from the month), the heading parser, the app-assignee release, the stage lookup, the case reference split, the page walk, the internal comment's `public: false`, the request label check, the delivered-alert row's server copy, the comment time format, the write-back's incident reference check and its exact body, the request type fallback order and its body-free failure log, the create's retry under the fallback type, the trigger's project filter, the progress callable's approver check and step filter, the checklist section's ticks, the decided alert's redirect and its approver guard, the home tile's recent alert and the approval heading it, the search glyph's missing image node, the checklist signal on the server and in the bloc, the spinner's Android stroke, the pull-to-refresh arc, the bloc's newest-read guard, a step's checked state for screen readers, the signing-key outage's 503, a tick from the future, the history as of its event, and the approval sent before the patients' delivery each fail a test when broken |
 | Manual run (demo site) | Pass — a checklist step ticked and unticked on TOUT-62, stored as done and then not done with the counts out of eleven; Set up, the demo county (items reach In Progress and Done, unassigned), the coordinator's answers and a saved draft checked against its incident; the Lab QA analyst's turnaround and agreement answers, with no case reference and no person named; Patient services triage listing open requests without a reference and saving a reply on TSVC-10 as an internal note that starts with the AI suggestion line; from the app, a case mirrored to the lab space with each stage, signed to Done, a disagreeing pre-read opening a linked QA review item, and a second case reaching Done at its result release; a positive cholera result, once its alert was approved, opening a Cholera · Nairobi · 2026-W51 incident with the approved English and Kiswahili text, the case count, the guidance links and the eleven response steps, then marked delivered to clinicians |
-| Certification | Open: rules and functions deployed and the demo site paired on 19 December; the live loop from the app, lab and outbreak, ran on 19 December |
+| Pre-review pass | Three slices walked against the catalogue; findings fixed in m30 to m36 |
+| Certification | Certified on the paired demo site: the seventeen stories of UAT-ITR-0002 pass live, 19 and 20 December |
 
 ## 8. Approval
 
