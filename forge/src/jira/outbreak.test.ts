@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 
 import type { Envelope } from '../contract';
+import { IDSR_RESPONSE_STEPS } from '../data/checklist';
+import { onIssueUpdated } from '../events/write-back';
 import { JiraError, type JiraClient, type JiraResponse, type Route } from './client';
 import {
   applyAlertApproved,
@@ -72,6 +74,7 @@ class FakeJira implements JiraClient {
   ];
   failCreateSummary: string | undefined = undefined;
   failPriorityWith400 = false;
+  failOnce: ((method: string, path: string, body: unknown) => boolean) | undefined = undefined;
   private seq = 100;
 
   seedIncident(
@@ -101,6 +104,10 @@ class FakeJira implements JiraClient {
   async call(method: 'GET' | 'POST' | 'PUT', path: Route, body?: unknown): Promise<JiraResponse> {
     this.calls.push({ method, path: path.value, body });
     const target = path.value;
+    if (this.failOnce !== undefined && this.failOnce(method, target, body)) {
+      this.failOnce = undefined;
+      return { status: 500, body: { errorMessages: ['injected failure'] } };
+    }
     if (method === 'POST' && target === '/rest/api/3/search/jql') {
       return this.search(body);
     }
@@ -135,6 +142,20 @@ class FakeJira implements JiraClient {
             subtasks: this.issues
               .filter((issue) => issue.parentKey === parent.key)
               .map((issue) => ({ key: issue.key, fields: { summary: issue.summary } })),
+          },
+        },
+      };
+    }
+    const parentPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=parent,status$/.exec(target);
+    if (parentPath && method === 'GET') {
+      const issue = this.mustIssue(parentPath[1]);
+      return {
+        status: 200,
+        body: {
+          key: issue.key,
+          fields: {
+            parent: issue.parentKey === undefined ? undefined : { key: issue.parentKey },
+            status: { statusCategory: { key: issue.statusCategory } },
           },
         },
       };
@@ -548,10 +569,79 @@ describe('applyAlertApproved', () => {
     const repeatCalls = fake.calls.slice(before);
     assert.deepEqual(
       repeatCalls.map((call) => `${call.method} ${call.path}`),
-      ['GET /rest/api/3/issue/OUT-101?fields=status', 'GET /rest/api/3/issue/OUT-101?fields=subtasks'],
+      [
+        'GET /rest/api/3/issue/OUT-101?fields=status',
+        'GET /rest/api/3/issue/OUT-101/properties/tabibu',
+        'GET /rest/api/3/issue/OUT-101?fields=subtasks',
+        'GET /rest/api/3/issue/OUT-102/properties/tabibu-step',
+        'GET /rest/api/3/issue/OUT-103/properties/tabibu-step',
+        'GET /rest/api/3/issue/OUT-104/properties/tabibu-step',
+      ],
     );
     assert.equal(fake.calls.filter((call) => call.method === 'POST' && call.path === '/rest/api/3/issue').length, 4);
     assertBodyHygiene(fake, e);
+  });
+
+  it('repairs the incident property on a retry after the first PUT failed, and write-back then sends for every step', async () => {
+    const fake = new FakeJira();
+    const index = new FakeIndex();
+    const e = approvedEvent();
+    const steps = IDSR_RESPONSE_STEPS.slice(0, 3);
+    fake.failOnce = (method, path) =>
+      method === 'PUT' && path === '/rest/api/3/issue/OUT-101/properties/tabibu';
+    await assert.rejects(applyAlertApproved(fake, index, CFG, steps, e), JiraError);
+    assert.equal(fake.issues[0]?.properties['tabibu'], undefined);
+
+    assert.equal(await applyAlertApproved(fake, index, CFG, steps, e), 'repaired');
+    assert.deepEqual(fake.issues[0]?.properties['tabibu'], {
+      ref: ALERT_REF,
+      type: 'incident',
+      synthetic: true,
+      lastEventAt: e.occurredAt,
+      history: [],
+    });
+
+    const sent: string[] = [];
+    const logs: string[] = [];
+    for (const sub of fake.issues.filter((issue) => issue.parentKey === 'OUT-101')) {
+      await onIssueUpdated(
+        { issue: { key: sub.key }, changelog: { items: [{ field: 'status' }] } },
+        {
+          jira: fake,
+          send: async (body) => {
+            sent.push(body);
+            return 200;
+          },
+          now: () => new Date(),
+          log: (line) => logs.push(line),
+          outbreakProjectKey: async () => 'OUT',
+        },
+      );
+    }
+    assert.equal(sent.length, 3);
+    assert.ok(logs.every((line) => line.endsWith('sent (status 200)')));
+  });
+
+  it('re-puts a step property whose first PUT failed, without recreating the step', async () => {
+    const fake = new FakeJira();
+    const index = new FakeIndex();
+    const e = approvedEvent();
+    fake.failOnce = (method, path, body) =>
+      method === 'PUT' &&
+      path.endsWith('/properties/tabibu-step') &&
+      isRecord(body) &&
+      body['stepKey'] === 'step-two';
+    await assert.rejects(applyAlertApproved(fake, index, CFG, STEPS, e), JiraError);
+
+    assert.equal(await applyAlertApproved(fake, index, CFG, STEPS, e), 'repaired');
+    const subs = fake.issues.filter((issue) => issue.parentKey === 'OUT-101');
+    assert.equal(subs.length, 3);
+    for (const [i, sub] of subs.entries()) {
+      assert.deepEqual(sub.properties['tabibu-step'], {
+        alertRef: ALERT_REF,
+        stepKey: (STEPS[i] as ChecklistStep).key,
+      });
+    }
   });
 
   it('skips a non-https guidance URL', async () => {
@@ -676,13 +766,13 @@ describe('applyAlertCountChanged', () => {
       [
         'GET /rest/api/3/issue/OUT-1?fields=status',
         'GET /rest/api/3/issue/OUT-1/properties/tabibu',
-        'POST /rest/api/3/issue/OUT-1/comment',
         'PUT /rest/api/3/issue/OUT-1/properties/tabibu',
+        'POST /rest/api/3/issue/OUT-1/comment',
       ],
     );
-    const comment = fake.calls[2] as RecordedCall;
+    const comment = fake.calls[3] as RecordedCall;
     assert.equal(commentText(comment), 'Cases this epi week: now 20.');
-    assert.deepEqual(bodyRecord(fake.calls[3] as RecordedCall), {
+    assert.deepEqual(bodyRecord(fake.calls[2] as RecordedCall), {
       ref: ALERT_REF,
       type: 'incident',
       synthetic: true,

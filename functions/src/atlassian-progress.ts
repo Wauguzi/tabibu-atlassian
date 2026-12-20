@@ -6,23 +6,11 @@ import type { DocumentData, Firestore } from 'firebase-admin/firestore';
 
 import { refOf } from './atlassian-events';
 import { WRITE_BACKS } from './atlassian-remote';
+import { CHECKLIST_STEP_KEYS } from './checklist-steps';
 import { type Caller, refuse, requireCaller } from './common';
 import { buildQuery, queryById } from './queries';
 
-/** The IDSR response steps, in order, as the Forge app keys its sub-tasks. */
-export const CHECKLIST_STEP_KEYS = [
-  'verify-confirm',
-  'notify-next-level',
-  'mobilize-rapid-response',
-  'define-search-cases',
-  'line-list',
-  'analyse-data',
-  'control-measures',
-  'intensify-surveillance',
-  'situation-reports',
-  'risk-communication',
-  'document-response',
-] as const;
+export { CHECKLIST_STEP_KEYS };
 
 const ALERT_UID = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -76,7 +64,7 @@ export async function atlassianChecklistProgressHandler(
   data: unknown,
 ): Promise<ChecklistProgress> {
   const c = requireCaller(caller);
-  // As the `alerts` rule: an admin with an approver row.
+  // An admin with an approver row, as approveAlert checks.
   if (!c.isAdmin || !(await deps.db.collection('alertApprovers').doc(c.uid).get()).exists) {
     throw refuse('permission-denied', 'notApprover');
   }

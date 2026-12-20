@@ -34,7 +34,7 @@ export interface Installation {
   secret: string;
 }
 
-/** A delivery a retry may get through: a 5xx, a timeout, a dropped connection. */
+/** A delivery a retry may get through: a 429, a 502/503/504, a timeout, a dropped connection. */
 export class RetryableDelivery extends Error {}
 
 export function signature(secret: string, timestamp: string, body: string): string {
@@ -65,13 +65,40 @@ export async function deliver(deps: PublishDeps, sites: Installation[], event: E
         body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (res.status >= 500 || res.status === 429) retry = true;
+      if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) retry = true;
       else if (res.status >= 300) deps.log(`atlassian ${site.id} refused ${event.type}: ${res.status}`);
     } catch {
       retry = true;
     }
   }
   if (retry) throw new RetryableDelivery(`${event.type} not delivered to every site`);
+}
+
+const MAX_EVENT_AGE_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Runs one publish behind the trigger guards: an event older than six
+ * hours is dropped, and a failure that is not worth retrying (a builder
+ * throw, such as the allowlist refusing a field) is logged by name and
+ * swallowed. A RetryableDelivery still throws, so the trigger retries it.
+ */
+export async function runPublish(
+  deps: PublishDeps,
+  eventTime: string,
+  type: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  const ageMs = deps.now().getTime() - Date.parse(eventTime);
+  if (Number.isFinite(ageMs) && ageMs > MAX_EVENT_AGE_MS) {
+    deps.log(`atlassian ${type} dropped: age ${Math.round(ageMs / 60000)}m`);
+    return;
+  }
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof RetryableDelivery) throw error;
+    deps.log(`atlassian ${type} failed: ${error instanceof Error ? error.name : 'unknown'}`);
+  }
 }
 
 async function sitesFor(deps: PublishDeps): Promise<Installation[]> {
@@ -91,13 +118,18 @@ export async function onCaseWrittenForAtlassian(
 
   const caseRef = deps.db.collection('cases').doc(caseUid);
   const log = (await caseRef.collection('log').get()).docs.map((d) => d.data());
-  const stage = caseStageChanged({ key: deps.refKey, caseUid, doc: after, log, synthetic: deps.synthetic });
+  // History as of this event: a delayed delivery or a retry must not carry
+  // stages the case reached afterwards, or the same id would not mean the
+  // same body.
+  const stageSeq = Number(after.stageSeq ?? Number.POSITIVE_INFINITY);
+  const entries = log.filter((r) => Number(r.seq ?? 0) <= stageSeq);
+  const stage = caseStageChanged({ key: deps.refKey, caseUid, doc: after, log: entries, synthetic: deps.synthetic });
   if (stage) await deliver(deps, sites, stage);
 
   // The first signing only: a case returns to ReportSigned when a discussion closes.
   const firstSigning =
     after.currentStage === 'ReportSigned' &&
-    log.filter((r) => r.toStage === 'ReportSigned').length === 1;
+    entries.filter((r) => r.toStage === 'ReportSigned').length === 1;
   const runUid = typeof after.prereadRunUid === 'string' ? after.prereadRunUid : '';
   if (!firstSigning || runUid === '') return;
   const score = (await caseRef.collection('prereadScores').doc(runUid).get()).data();
@@ -137,15 +169,23 @@ export async function onPublicAlertWrittenForAtlassian(
     countyId: Number(after.countyId),
     synthetic: after.synthetic === true,
   };
-  if (created) {
+  // Approval first, every time: if the created trigger is still retrying
+  // when patients are released, the Patients event must not be dropped
+  // for want of an incident. The ids match the created branch's, so one
+  // already sent is a duplicate there and costs one ledger read.
+  const sendApprovedAndClinicians = async (): Promise<void> => {
     const brief = (await deps.db.doc(`publicAlerts/${alertUid}/doctor/brief`).get()).data();
     const alert = (await deps.db.collection('alerts').doc(alertUid).get()).data();
     if (!brief) throw new RetryableDelivery('brief not written yet');
     const audience = alert?.audience === 'CliniciansOnly' ? 'Clinicians' : 'CliniciansThenPatients';
     await deliver(deps, sites, alertApproved({ key: deps.refKey, alertUid, publicAlert: after, brief, audience }));
     await deliver(deps, sites, alertDelivered({ ...base, phase: 'Clinicians', at: String(after.issuedAt) }));
+  };
+  if (created) {
+    await sendApprovedAndClinicians();
   }
   if (released) {
+    await sendApprovedAndClinicians();
     await deliver(deps, sites, alertDelivered({ ...base, phase: 'Patients', at: String(after.patientsReleasedAt || deps.now().toISOString()) }));
   }
 }

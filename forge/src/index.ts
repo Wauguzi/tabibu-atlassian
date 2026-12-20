@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 
 import api, { invokeRemote, route, webTrigger } from '@forge/api';
-import { Queue } from '@forge/events';
+import { InvocationError, Queue } from '@forge/events';
 import { kvs } from '@forge/kvs';
 import Resolver from '@forge/resolver';
 
@@ -53,7 +53,6 @@ instance.define('getStatus', async () => ({
   setUp: (await kvsConfig.lab()) !== undefined,
 }));
 
-// Runs as the app after the admin check; the administrator who clicked leads the projects.
 // Any viewer of the item may read its mirror; the property holds only the ref and stage history.
 instance.define('getPanel', async (req) => {
   const extension: unknown = req.context['extension'];
@@ -68,6 +67,7 @@ instance.define('getPanel', async (req) => {
   return { ok: true, property: value ?? null };
 });
 
+// Runs as the app after the admin check; the administrator who clicked leads the projects.
 instance.define('setUp', async (req) => {
   if (!(await isJiraAdmin(req.context['accountId']))) return { ok: false, reason: 'notAdmin' };
   const accountId = String(req.context['accountId'] ?? '');
@@ -269,7 +269,7 @@ export const rovoSuggestReply = (payload: ActionPayload): Promise<string> => sug
 
 // A status change on a checklist sub-task writes its progress back to Firebase as the
 // app, through the FIT-verified Remote.
-export const onIssueUpdated = (event: IssueUpdatedEvent): Promise<void> =>
+export const onIssueUpdated = (event: IssueUpdatedEvent): Promise<InvocationError | void> =>
   writeBackChecklist(event, {
     jira: asAppJira,
     send: async (body) =>

@@ -212,6 +212,23 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   failed. Steps carry their checked state to screen readers, the spinner is labelled,
   `fetchRecentlyDecided` filters by status before its limit (with the `(status, decidedAt desc)`
   index), and the screen-provided bloc is recorded as the one exception to architecture rule 8.
+- **One retry contract between Firebase and Forge, and items repaired on retry.** Forge answered
+  500 for every failed apply and Firebase retried every 500, so a bad event retried until it
+  expired while a half-made item stopped at "exists". Now Forge answers 503 only for a failure
+  Jira may clear (a 429 or a 5xx) and 422 otherwise, and Firebase retries only a 429, 502, 503,
+  504 or a dropped connection. The found path finishes what a partial first attempt left: the
+  incident's `tabibu` property, each step's `tabibu-step` property, and a QA item's property,
+  link and label. Set up picks its fallback request type from
+  the native types only, never one it has just created with a Summary-only form.
+- **A checklist tick is never lost or overtaken.** The write-back reads the clock before its Jira
+  reads and returns Forge's `InvocationError` on a failed send, so Forge retries it. The endpoint
+  refuses a tick more than five minutes ahead of its clock or for a step key the incident does not
+  have, moves the signal only forward in a transaction, and answers 503 rather than 401 when it
+  cannot fetch Forge's signing keys, so an outage is retried instead of read as a bad token.
+- **Stage and delivery events describe the moment they're about.** A stage event's history holds
+  only the stages up to its own sequence number, so a delayed retry rebuilds the same body, and the
+  patients' delivery is always sent after the approval and the clinicians' delivery, under the
+  same ids, so it cannot reach Jira before its incident.
 
 ## 2. Business justification
 

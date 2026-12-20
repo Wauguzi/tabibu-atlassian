@@ -1,3 +1,5 @@
+import { InvocationError, InvocationErrorCode } from '@forge/events';
+
 import type { WriteBack } from '../contract';
 import { IDSR_RESPONSE_STEPS } from '../data/checklist';
 import { route, type JiraClient } from '../jira/client';
@@ -72,7 +74,10 @@ function stepRefOf(body: unknown): StepRef | undefined {
   return { alertRef, stepKey };
 }
 
-export async function onIssueUpdated(event: IssueUpdatedEvent, deps: WriteBackDeps): Promise<void> {
+export async function onIssueUpdated(
+  event: IssueUpdatedEvent,
+  deps: WriteBackDeps,
+): Promise<InvocationError | void> {
   const items = field(event, 'changelog', 'items');
   const hasStatusChange =
     Array.isArray(items) && items.some((item: unknown) => text(field(item, 'field')) === 'status');
@@ -92,6 +97,9 @@ export async function onIssueUpdated(event: IssueUpdatedEvent, deps: WriteBackDe
   }
   const stop = (reason: string): void => deps.log(`write-back ${key}: ${reason}`);
 
+  // Taken before the first read: two quick ticks read overlapping counts,
+  // and the later-read one must not carry the later `at` with older counts.
+  const at = deps.now().toISOString();
   const stepRes = await deps.jira.call('GET', route`/rest/api/3/issue/${key}/properties/tabibu-step`);
   if (stepRes.status === 404) {
     stop('no tabibu-step property');
@@ -153,13 +161,30 @@ export async function onIssueUpdated(event: IssueUpdatedEvent, deps: WriteBackDe
     done,
     doneCount,
     total,
-    at: deps.now().toISOString(),
+    at,
   };
   let status: number;
   try {
     status = await deps.send(JSON.stringify(body));
   } catch (error) {
-    stop(`send failed (${error instanceof Error ? error.name : 'unknown'})`);
+    stop(`send failed (${error instanceof Error ? error.name : 'unknown'}); retry requested`);
+    return new InvocationError({
+      retryAfter: 30,
+      retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST,
+    });
+  }
+  if (status === 429 || status >= 500) {
+    stop(`send failed (status ${status}); retry requested`);
+    return new InvocationError({
+      retryAfter: 60,
+      retryReason:
+        status === 429
+          ? InvocationErrorCode.FUNCTION_UPSTREAM_RATE_LIMITED
+          : InvocationErrorCode.FUNCTION_RETRY_REQUEST,
+    });
+  }
+  if (status >= 300) {
+    stop(`send refused (status ${status})`);
     return;
   }
   deps.log(`write-back ${key}: sent (status ${status})`);

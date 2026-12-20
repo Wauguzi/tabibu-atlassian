@@ -10,14 +10,18 @@ interface Call {
   body: unknown;
 }
 
-type Handler = (method: string, path: string, body: unknown) => JiraResponse | undefined;
+type Handler = (
+  method: string,
+  path: string,
+  body: unknown,
+) => JiraResponse | undefined | Promise<JiraResponse | undefined>;
 
 class Fake implements JiraClient {
   calls: Call[] = [];
   constructor(private readonly handler: Handler) {}
   async call(method: 'GET' | 'POST' | 'PUT', path: Route, body?: unknown): Promise<JiraResponse> {
     this.calls.push({ method, path: path.value, body });
-    const res = this.handler(method, path.value, body);
+    const res = await this.handler(method, path.value, body);
     if (!res) throw new Error(`unexpected call ${method} ${path.value}`);
     return res;
   }
@@ -37,6 +41,8 @@ interface FixtureOptions {
   parentProperty?: JiraResponse;
   itemCategory?: string;
   subtasks?: unknown[];
+  subtasksGate?: Promise<void>;
+  onSubtasksRead?: () => void;
 }
 
 function fixture(options: FixtureOptions = {}): Fake {
@@ -46,7 +52,7 @@ function fixture(options: FixtureOptions = {}): Fake {
     subtask(titleOf(2), 'done'),
     subtask('Book the venue', 'done'),
   ];
-  return new Fake((method, path) => {
+  return new Fake(async (method, path) => {
     if (method !== 'GET') return undefined;
     if (path === '/rest/api/3/issue/TOUT-5/properties/tabibu-step') {
       return (
@@ -68,6 +74,8 @@ function fixture(options: FixtureOptions = {}): Fake {
       };
     }
     if (path === '/rest/api/3/issue/TOUT-1?fields=subtasks') {
+      options.onSubtasksRead?.();
+      await options.subtasksGate;
       return { status: 200, body: { fields: { subtasks } } };
     }
     if (path === '/rest/api/3/issue/TOUT-1/properties/tabibu') {
@@ -114,6 +122,14 @@ function setup(
     outbreakProjectKey: async () => outbreakKey ?? undefined,
   };
   return { deps, sent, logs };
+}
+
+// InvocationError's constructor returns toJSON() rather than this, so the retry
+// signal is a plain {_retry, retryOptions} object, never an instance.
+function isInvocationError(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as { _retry?: unknown; retryOptions?: unknown };
+  return candidate._retry === true && typeof candidate.retryOptions === 'object' && candidate.retryOptions !== null;
 }
 
 const EVENT: IssueUpdatedEvent = {
@@ -251,22 +267,78 @@ describe('checklist write-back', () => {
     }
   });
 
-  it('logs the key and status on a failed send, with no body, and does not throw', async () => {
-    for (const status of [401, 500]) {
+  it('logs a 4xx send as refused, with no body and no retry', async () => {
+    const { deps, sent, logs } = setup(fixture(), 400);
+    const result = await onIssueUpdated(EVENT, deps);
+    assert.equal(result, undefined);
+    assert.equal(sent.length, 1);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0] ?? '', /TOUT-5/);
+    assert.match(logs[0] ?? '', /send refused \(status 400\)/);
+    assert.doesNotMatch(logs[0] ?? '', /alert_|Verify|checklist\.progress/);
+  });
+
+  it('returns an InvocationError retry on a 429 or 5xx send, logging no body', async () => {
+    for (const status of [429, 500, 503]) {
       const { deps, sent, logs } = setup(fixture(), status);
-      await onIssueUpdated(EVENT, deps);
+      const result = await onIssueUpdated(EVENT, deps);
+      assert.ok(isInvocationError(result), `status ${status}`);
       assert.equal(sent.length, 1);
       assert.equal(logs.length, 1);
       assert.match(logs[0] ?? '', /TOUT-5/);
-      assert.match(logs[0] ?? '', new RegExp(String(status)));
+      assert.match(logs[0] ?? '', new RegExp(`send failed \\(status ${status}\\); retry requested`));
       assert.doesNotMatch(logs[0] ?? '', /alert_|Verify|checklist\.progress/);
     }
   });
 
-  it('does not throw when the send itself fails', async () => {
+  it('returns an InvocationError retry when the send itself throws', async () => {
     const { deps, logs } = setup(fixture(), 200, true);
-    await onIssueUpdated(EVENT, deps);
+    const result = await onIssueUpdated(EVENT, deps);
+    assert.ok(isInvocationError(result));
     assert.match(logs.join('\n'), /TOUT-5/);
-    assert.match(logs.join('\n'), /send failed/);
+    assert.match(logs.join('\n'), /send failed \(Error\); retry requested/);
+  });
+
+  it('takes at before the reads, so a slow earlier tick cannot overtake a later one', async () => {
+    let releaseReads!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseReads = resolve;
+    });
+    let markRead!: () => void;
+    const readStarted = new Promise<void>((resolve) => {
+      markRead = resolve;
+    });
+    let clock = Date.parse('2026-12-19T10:00:00.000Z');
+    const sent: { who: string; body: Record<string, unknown> }[] = [];
+    const depsFor = (jira: Fake, who: string): WriteBackDeps => ({
+      jira,
+      send: async (body: string) => {
+        sent.push({ who, body: JSON.parse(body) as Record<string, unknown> });
+        return 200;
+      },
+      now: () => new Date((clock += 1000)),
+      log: () => undefined,
+      outbreakProjectKey: async () => 'TOUT',
+    });
+    const slow = fixture({
+      subtasks: [subtask(titleOf(0), 'done'), subtask(titleOf(1), 'new'), subtask(titleOf(2), 'new')],
+      subtasksGate: gate,
+      onSubtasksRead: () => markRead(),
+    });
+    const fast = fixture({
+      subtasks: [subtask(titleOf(0), 'done'), subtask(titleOf(1), 'done'), subtask(titleOf(2), 'new')],
+    });
+
+    const slowRun = onIssueUpdated(EVENT, depsFor(slow, 'slow'));
+    await readStarted;
+    await onIssueUpdated(EVENT, depsFor(fast, 'fast'));
+    releaseReads();
+    await slowRun;
+
+    const slowBody = sent.find((entry) => entry.who === 'slow')?.body;
+    const fastBody = sent.find((entry) => entry.who === 'fast')?.body;
+    assert.equal(slowBody?.['doneCount'], 1);
+    assert.equal(fastBody?.['doneCount'], 2);
+    assert.ok(String(slowBody?.['at']) < String(fastBody?.['at']));
   });
 });

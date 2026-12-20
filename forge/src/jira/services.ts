@@ -259,6 +259,21 @@ async function moveToCategory(jira: JiraClient, issue: FoundIssue, target: Statu
   });
 }
 
+// Read before writing, so a healthy request costs a read only on a retry.
+async function ensureServiceLabel(jira: JiraClient, key: string): Promise<void> {
+  const body = await callOk(jira, 'GET', route`/rest/api/3/issue/${key}?fields=labels`, 'read labels');
+  const fields: unknown = isRecord(body) ? body['fields'] : undefined;
+  const labels: unknown = isRecord(fields) ? fields['labels'] : undefined;
+  if (!Array.isArray(labels)) {
+    throw new Error('read labels: malformed labels response');
+  }
+  if (!labels.includes('tabibu-service')) {
+    await callOk(jira, 'PUT', route`/rest/api/3/issue/${key}`, 'label service request', {
+      update: { labels: [{ add: 'tabibu-service' }] },
+    });
+  }
+}
+
 // Set after the create, never in it: some projects reject the field there. A 400 means the
 // site has no such priority, which must not fail the create it follows.
 async function setPriority(jira: JiraClient, key: string, name: string): Promise<void> {
@@ -286,6 +301,9 @@ export async function applyRequestCreated(
   const payload = e.payload;
   const existing = await findRequestByIndex(jira, requests, cfg, payload.requestRef);
   if (existing) {
+    // A retry finishes a partial first attempt: without the label, triage
+    // cannot see that the request is Tabibu's.
+    await ensureServiceLabel(jira, existing.key);
     return 'exists';
   }
   const mappedId = cfg.requestTypeIds?.[payload.category];

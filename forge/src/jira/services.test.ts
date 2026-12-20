@@ -54,6 +54,7 @@ class FakeJira implements JiraClient {
     { id: 'done-id', toCategory: 'done' },
   ];
   failPriorityWith400 = false;
+  failNextLabelPut = false;
   createFailures: { status: number }[] = [];
   private seq = 100;
 
@@ -132,6 +133,11 @@ class FakeJira implements JiraClient {
       }
       return { status: 204, body: null };
     }
+    const labelsPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=labels$/.exec(target);
+    if (labelsPath && method === 'GET') {
+      const issue = this.mustIssue(labelsPath[1]);
+      return { status: 200, body: { key: issue.key, fields: { labels: [...issue.labels] } } };
+    }
     const issuePath = /^\/rest\/api\/3\/issue\/([^/]+)$/.exec(target);
     if (issuePath && method === 'PUT') {
       const issue = this.mustIssue(issuePath[1]);
@@ -139,6 +145,10 @@ class FakeJira implements JiraClient {
         return { status: 400, body: { errorMessages: ['no such priority'] } };
       }
       if (isRecord(body) && isRecord(body['update']) && Array.isArray(body['update']['labels'])) {
+        if (this.failNextLabelPut) {
+          this.failNextLabelPut = false;
+          return { status: 500, body: { errorMessages: ['label failed'] } };
+        }
         for (const entry of body['update']['labels']) {
           if (isRecord(entry) && typeof entry['add'] === 'string') {
             issue.labels.push(entry['add']);
@@ -513,10 +523,29 @@ describe('applyRequestCreated', () => {
     assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
     assert.deepEqual(
       fake.calls.slice(before).map((call) => `${call.method} ${call.path}`),
-      ['GET /rest/api/3/issue/SD-101?fields=status'],
+      ['GET /rest/api/3/issue/SD-101?fields=status', 'GET /rest/api/3/issue/SD-101?fields=labels'],
     );
     assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
     assertBodyHygiene(fake, e);
+  });
+
+  it('a retry after the label PUT failed adds the tabibu-service label, with no second request', async () => {
+    const fake = new FakeJira();
+    const requests = new FakeRequestIndex();
+    const labs = new FakeLabIndex([[CASE_REF, 'LAB-1']]);
+    const e = requestEvent();
+    fake.failNextLabelPut = true;
+    const error = await captureError(async () => {
+      await applyRequestCreated(fake, requests, labs, CFG, e);
+    });
+    assert.match(error.message, /status 500/);
+    const stored = fake.issues[0];
+    assert.ok(stored);
+    assert.ok(!stored.labels.includes('tabibu-service'));
+
+    assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
+    assert.ok(stored.labels.includes('tabibu-service'));
+    assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
   });
 
   it('refuses text differing from every template by one character, leaking nothing', async () => {

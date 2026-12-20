@@ -6,6 +6,7 @@ import {
   onCaseWrittenForAtlassian,
   onPublicAlertWrittenForAtlassian,
   RetryableDelivery,
+  runPublish,
   signature,
   type PublishDeps,
 } from './atlassian-publish';
@@ -116,7 +117,7 @@ describe('atlassian-publish', () => {
     assert.equal(sent.length, 0);
   });
 
-  it('retries a 5xx or a dropped connection, and logs a 4xx without retrying', async () => {
+  it('retries a 503 or a dropped connection, and logs a 4xx without retrying', async () => {
     await pair();
     await seedCase(['OrderCreated', 'PathologistRequested']);
     const after = caseAfter('PathologistRequested', 2);
@@ -126,6 +127,43 @@ describe('atlassian-publish', () => {
     const refused = publishDeps(401);
     await onCaseWrittenForAtlassian(refused.deps, 'case1', undefined, after);
     assert.deepEqual(refused.logs, ['atlassian site1 refused case.stageChanged: 401']);
+  });
+
+  it('logs a 500 as refused without retrying: Forge answers 503 only when a retry can help', async () => {
+    await pair();
+    await seedCase(['OrderCreated', 'PathologistRequested']);
+    const refused = publishDeps(500);
+    await onCaseWrittenForAtlassian(refused.deps, 'case1', undefined, caseAfter('PathologistRequested', 2));
+    assert.deepEqual(refused.logs, ['atlassian site1 refused case.stageChanged: 500']);
+  });
+
+  it('drops an event older than six hours and sends nothing', async () => {
+    await pair();
+    await seedCase(['OrderCreated', 'PathologistRequested']);
+    const after = caseAfter('PathologistRequested', 2);
+    const { deps, sent, logs } = publishDeps();
+    const old = new Date(NOW.getTime() - 7 * 3_600_000).toISOString();
+    await runPublish(deps, old, 'case', () => onCaseWrittenForAtlassian(deps, 'case1', undefined, after));
+    assert.equal(sent.length, 0);
+    assert.deepEqual(logs, ['atlassian case dropped: age 420m']);
+  });
+
+  it('swallows a builder throw so the trigger does not retry it', async () => {
+    const { deps, logs } = publishDeps();
+    await runPublish(deps, NOW.toISOString(), 'case', async () => {
+      throw new Error('field outside the allowlist: clinicalNotes');
+    });
+    assert.deepEqual(logs, ['atlassian case failed: Error']);
+  });
+
+  it('still throws a retryable delivery through the guard', async () => {
+    const { deps } = publishDeps();
+    await assert.rejects(
+      runPublish(deps, NOW.toISOString(), 'case', async () => {
+        throw new RetryableDelivery('site down');
+      }),
+      RetryableDelivery,
+    );
   });
 
   it('compares the pre-read on the first signing only', async () => {
@@ -174,8 +212,37 @@ describe('atlassian-publish', () => {
 
     const released = publishDeps();
     await onPublicAlertWrittenForAtlassian(released.deps, 'a1', publicAlert, { ...publicAlert, patientsReleased: true, patientsReleasedAt: '2026-12-18T10:05:00.000Z' });
-    const [event] = released.sent.map((s) => JSON.parse(s.body));
-    assert.equal(event.type, 'alert.delivered');
-    assert.equal(event.payload.phase, 'Patients');
+    // Approval first, every time: the released event alone must carry the
+    // approved and Clinicians events ahead of Patients, in that order.
+    assert.deepEqual(
+      released.sent.map((s) => {
+        const event = JSON.parse(s.body) as { type: string; payload: { phase?: string } };
+        return event.payload.phase === undefined ? event.type : `${event.type}(${event.payload.phase})`;
+      }),
+      ['alert.approved', 'alert.delivered(Clinicians)', 'alert.delivered(Patients)'],
+    );
+  });
+
+  it('bounds the stage history to the event seq, and still sends the first signing once', async () => {
+    await pair();
+    await seedCase([
+      'OrderCreated',
+      'PathologistRequested',
+      'PathologistAccepted',
+      'ReportSigned',
+      'DiscussionRequested',
+      'ReportSigned',
+    ]);
+    const { db } = emulatorDeps();
+    await db.doc('cases/case1/prereadScores/run1').set({ confidenceBand: 'Low', impressionVerdict: 'Disagree' });
+    const { deps, sent } = publishDeps();
+    await onCaseWrittenForAtlassian(deps, 'case1', caseAfter('PathologistAccepted', 3), caseAfter('ReportSigned', 4));
+    const events = sent.map((s) => JSON.parse(s.body) as { type: string; payload: { history?: { stage: string }[] } });
+    const stage = events.find((e) => e.type === 'case.stageChanged');
+    assert.deepEqual(
+      stage?.payload.history?.map((h) => h.stage),
+      ['PathologistRequested', 'PathologistAccepted', 'ReportSigned'],
+    );
+    assert.ok(events.some((e) => e.type === 'case.prereadCompared'));
   });
 });

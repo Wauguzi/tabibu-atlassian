@@ -37,6 +37,9 @@ async function readSecret(): Promise<string> {
 async function main(): Promise<void> {
   if (!/^[a-z0-9-]{2,40}$/.test(site)) throw new Error('SITE is a short name, e.g. demo');
   const onEmulator = process.env.FIRESTORE_EMULATOR_HOST !== undefined;
+  if (onEmulator && process.env.SEED_CONFIRM !== undefined) {
+    throw new Error('CONFIRM is for the live project; unset it when FIRESTORE_EMULATOR_HOST is set.');
+  }
   if (!onEmulator && process.env.SEED_CONFIRM !== PROJECT) {
     throw new Error(`Writing the live project needs CONFIRM=${PROJECT}.`);
   }
@@ -48,9 +51,10 @@ async function main(): Promise<void> {
   const ref = getFirestore().collection(INSTALLATIONS).doc(site);
   const at = new Date().toISOString();
 
+  const target = onEmulator ? `emulator ${process.env.FIRESTORE_EMULATOR_HOST}` : `project ${PROJECT}`;
   if (UNPAIR) {
     await ref.set({ active: false, lastUpdatedAt: at }, { merge: true });
-    console.log(`Unpaired ${site}.`);
+    console.log(`Unpaired ${site} in ${target}.`);
     return;
   }
   if (!isWebTrigger(url)) throw new Error('URL is not a Forge web trigger URL on an Atlassian host');
@@ -61,7 +65,7 @@ async function main(): Promise<void> {
   const secret = await readSecret();
   if (!/^[A-Za-z0-9_-]{43}$/.test(secret)) throw new Error('The secret is not the 43-character one Connect Tabibu showed');
   await ref.set({ active: true, webTriggerUrl: url, cloudId, secret, pairedAt: at, lastUpdatedAt: at });
-  console.log(`Paired ${site}. Events now go to it.`);
+  console.log(`Paired ${site} in ${target}. Events now go to it.`);
 }
 
 main().catch((error: unknown) => {

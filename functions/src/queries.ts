@@ -418,6 +418,14 @@ export const queryRegistry: QueryEntry[] = [
     filters: [],
     orderBy: [{ field: 'decidedAt', direction: 'asc' }],
   },
+  // atlassianRemote: the fifty most recently decided alerts, for signal matching.
+  {
+    id: 'alerts.byDecidedAtDesc',
+    collection: 'alerts',
+    scope: 'collection',
+    filters: [],
+    orderBy: [{ field: 'decidedAt', direction: 'desc' }],
+  },
   // aggregateModelSignals: expiries carry no decidedAt, so the day's Expired alerts are
   // found by last update and narrowed by status in code.
   {

@@ -141,6 +141,7 @@ async function findIssue(jira: JiraClient, jql: string, what: string): Promise<F
 async function findIncidentByIndex(
   jira: JiraClient,
   index: IncidentIndex,
+  cfg: OutbreakConfig,
   ref: string,
 ): Promise<FoundIssue | undefined> {
   const indexedKey = await index.get(ref, 'incident');
@@ -151,7 +152,7 @@ async function findIncidentByIndex(
     }
     // The indexed item was deleted; fall through to the search.
   }
-  const jql = `issue.property[tabibu].ref = "${ref}" AND issue.property[tabibu].type = "incident"`;
+  const jql = `project = "${cfg.projectKey}" AND issue.property[tabibu].ref = "${ref}" AND issue.property[tabibu].type = "incident"`;
   const found = await findIssue(jira, jql, 'search incident');
   if (found) {
     await index.set(ref, 'incident', found.key);
@@ -299,7 +300,7 @@ function incidentDescription(e: Envelope<'alert.approved'>): Record<string, unkn
   return adfDoc(nodes);
 }
 
-function subtaskSummaries(body: unknown, what: string): Set<string> {
+function subtaskKeys(body: unknown, what: string): Map<string, string> {
   if (!isRecord(body)) {
     throw new Error(`${what}: malformed subtasks response`);
   }
@@ -309,7 +310,7 @@ function subtaskSummaries(body: unknown, what: string): Set<string> {
   if (!Array.isArray(list)) {
     throw new Error(`${what}: malformed subtasks response`);
   }
-  const titles = new Set<string>();
+  const byTitle = new Map<string, string>();
   for (const entry of list) {
     if (!isRecord(entry)) {
       continue;
@@ -317,15 +318,19 @@ function subtaskSummaries(body: unknown, what: string): Set<string> {
     const direct: unknown = entry['summary'];
     const nested: unknown = isRecord(entry['fields']) ? entry['fields']['summary'] : undefined;
     const summary = typeof direct === 'string' ? direct : nested;
-    if (typeof summary === 'string') {
-      titles.add(summary);
+    const key: unknown = entry['key'];
+    if (typeof summary === 'string' && typeof key === 'string' && key.length > 0) {
+      byTitle.set(summary, key);
     }
   }
-  return titles;
+  return byTitle;
 }
 
-// Creates only the steps whose title is not already a sub-task, so a retry after a partial
-// failure completes the checklist instead of duplicating it.
+// One read, then only what is missing is written: steps not yet created
+// are created, and an existing step whose tabibu-step property is missing
+// or wrong gets it re-put, so a retry after a partial failure finishes
+// the checklist instead of duplicating or stranding it. Returns how many
+// writes the reconciliation made.
 async function reconcileSteps(
   jira: JiraClient,
   cfg: OutbreakConfig,
@@ -334,10 +339,22 @@ async function reconcileSteps(
   steps: readonly ChecklistStep[],
 ): Promise<number> {
   const body = await callOk(jira, 'GET', route`/rest/api/3/issue/${incidentKey}?fields=subtasks`, 'read sub-tasks');
-  const titles = subtaskSummaries(body, 'read sub-tasks');
-  let createdCount = 0;
+  const byTitle = subtaskKeys(body, 'read sub-tasks');
+  let repairs = 0;
   for (const step of steps) {
-    if (titles.has(step.title)) {
+    const existingKey = byTitle.get(step.title);
+    if (existingKey !== undefined) {
+      const stored = storedProperty(await readProperty(jira, existingKey, 'tabibu-step'));
+      if (stored?.['alertRef'] !== alertRef || stored?.['stepKey'] !== step.key) {
+        await putProperty(
+          jira,
+          existingKey,
+          'tabibu-step',
+          { alertRef, stepKey: step.key },
+          'store tabibu-step property',
+        );
+        repairs += 1;
+      }
       continue;
     }
     const subCreated = await callOk(jira, 'POST', route`/rest/api/3/issue`, 'create checklist sub-task', {
@@ -362,10 +379,34 @@ async function reconcileSteps(
       { alertRef, stepKey: step.key },
       'store tabibu-step property',
     );
-    titles.add(step.title);
-    createdCount += 1;
+    byTitle.set(step.title, subKey);
+    repairs += 1;
   }
-  return createdCount;
+  return repairs;
+}
+
+// A first attempt that failed at the property PUT left an indexed incident
+// with none. Re-put it only when missing or not this alert's.
+async function ensureIncidentProperty(
+  jira: JiraClient,
+  key: string,
+  alertRef: string,
+  synthetic: boolean,
+  occurredAt: string,
+): Promise<boolean> {
+  const stored = storedProperty(await readProperty(jira, key, 'tabibu'));
+  if (stored?.['ref'] === alertRef && stored?.['type'] === 'incident') {
+    return false;
+  }
+  const property: TabibuProperty = {
+    ref: alertRef,
+    type: 'incident',
+    synthetic,
+    lastEventAt: occurredAt,
+    history: [],
+  };
+  await putProperty(jira, key, 'tabibu', property, 'store tabibu property');
+  return true;
 }
 
 export async function applyAlertApproved(
@@ -379,10 +420,17 @@ export async function applyAlertApproved(
   requireRef(e.payload.alertRef);
   requireSteps(steps);
   const payload = e.payload;
-  const existing = await findIncidentByIndex(jira, index, payload.alertRef);
+  const existing = await findIncidentByIndex(jira, index, cfg, payload.alertRef);
   if (existing) {
-    const createdCount = await reconcileSteps(jira, cfg, existing.key, payload.alertRef, steps);
-    return createdCount > 0 ? 'repaired' : 'exists';
+    const propertyRepaired = await ensureIncidentProperty(
+      jira,
+      existing.key,
+      payload.alertRef,
+      e.synthetic,
+      e.occurredAt,
+    );
+    const repairs = await reconcileSteps(jira, cfg, existing.key, payload.alertRef, steps);
+    return propertyRepaired || repairs > 0 ? 'repaired' : 'exists';
   }
   const created = await callOk(jira, 'POST', route`/rest/api/3/issue`, 'create incident', {
     fields: {
@@ -416,7 +464,7 @@ export async function applyAlertCountChanged(
 ): Promise<'updated' | 'stale' | 'no-incident'> {
   requireProjectKey(cfg.projectKey);
   requireRef(e.payload.alertRef);
-  const found = await findIncidentByIndex(jira, index, e.payload.alertRef);
+  const found = await findIncidentByIndex(jira, index, cfg, e.payload.alertRef);
   if (!found) {
     return 'no-incident';
   }
@@ -425,12 +473,14 @@ export async function applyAlertCountChanged(
   if (lastEventAt !== undefined && Date.parse(e.payload.at) < Date.parse(lastEventAt)) {
     return 'stale';
   }
-  await addComment(jira, found.key, `Cases this epi week: now ${e.payload.count}.`, 'comment count change');
   const stored = storedProperty(current);
   const property: Record<string, unknown> = stored
     ? { ...stored, lastEventAt: e.payload.at }
     : { ref: e.payload.alertRef, type: 'incident', synthetic: e.synthetic, lastEventAt: e.payload.at, history: [] };
+  // Property before the comment, so a retry after a failed PUT does not
+  // post the count comment twice.
   await putProperty(jira, found.key, 'tabibu', property, 'store tabibu property');
+  await addComment(jira, found.key, `Cases this epi week: now ${e.payload.count}.`, 'comment count change');
   return 'updated';
 }
 
@@ -442,7 +492,7 @@ export async function applyAlertDelivered(
 ): Promise<'updated' | 'no-incident'> {
   requireProjectKey(cfg.projectKey);
   requireRef(e.payload.alertRef);
-  const found = await findIncidentByIndex(jira, index, e.payload.alertRef);
+  const found = await findIncidentByIndex(jira, index, cfg, e.payload.alertRef);
   if (!found) {
     return 'no-incident';
   }
@@ -484,7 +534,7 @@ export async function applyAlertRetracted(
 ): Promise<'retracted' | 'no-incident'> {
   requireProjectKey(cfg.projectKey);
   requireRef(e.payload.alertRef);
-  const found = await findIncidentByIndex(jira, index, e.payload.alertRef);
+  const found = await findIncidentByIndex(jira, index, cfg, e.payload.alertRef);
   if (!found) {
     return 'no-incident';
   }

@@ -1,4 +1,5 @@
 import type { AnyEnvelope } from '../contract';
+import { JiraError } from '../jira/client';
 import type { EventLedger } from '../store/kvs';
 import { parseEnvelope } from './parse';
 import { MAX_BODY_BYTES, verified, type Headers } from './verify';
@@ -22,8 +23,23 @@ export interface HandleDeps {
   log: (line: string) => void;
 }
 
-/** Jira or the network refused for a reason a later delivery may get past. */
-export class RetryableError extends Error {}
+/**
+ * Whether a later delivery may get past this failure: Jira throttling or
+ * refusing with a 5xx, a dropped connection, or a timeout. The message is
+ * read only to tell those apart; it is never logged.
+ */
+function retryable(error: unknown): boolean {
+  if (error instanceof JiraError) {
+    return error.status === 429 || error.status >= 500;
+  }
+  if (error instanceof Error) {
+    if (error.name === 'AbortError' || error.name === 'TimeoutError') {
+      return true;
+    }
+    return error instanceof TypeError && /fetch|network|socket/i.test(error.message);
+  }
+  return false;
+}
 
 const reply = (statusCode: number, body: Record<string, unknown> = {}): WebTriggerResponse => ({
   statusCode,
@@ -57,7 +73,7 @@ export async function handleEvent(req: WebTriggerRequest, deps: HandleDeps): Pro
   } catch (error) {
     await deps.ledger.release(event.eventId);
     deps.log(`event ${event.type} failed: ${error instanceof Error ? error.name : 'unknown'}`);
-    return reply(error instanceof RetryableError ? 503 : 500);
+    return reply(retryable(error) ? 503 : 422);
   }
   await deps.ledger.complete(event.eventId);
   return reply(200);

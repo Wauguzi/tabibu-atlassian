@@ -56,6 +56,8 @@ class FakeJira implements JiraClient {
   ];
   failNextPropertyPut = false;
   failPriorityWith400 = false;
+  failNextLabelPut = false;
+  links: { inward: string; outward: string }[] = [];
   // Mimics a workflow that assigns an item to whoever moves it.
   assignOnMove: { accountId: string; accountType: string } | undefined;
   private seq = 100;
@@ -96,7 +98,37 @@ class FakeJira implements JiraClient {
       return this.create(body);
     }
     if (method === 'POST' && target === '/rest/api/3/issueLink') {
+      if (isRecord(body) && isRecord(body['inwardIssue']) && isRecord(body['outwardIssue'])) {
+        this.links.push({
+          inward: String(body['inwardIssue']['key']),
+          outward: String(body['outwardIssue']['key']),
+        });
+      }
       return { status: 201, body: {} };
+    }
+    const labelsPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=labels$/.exec(target);
+    if (labelsPath && method === 'GET') {
+      const issue = this.mustIssue(labelsPath[1]);
+      return { status: 200, body: { key: issue.key, fields: { labels: [...issue.labels] } } };
+    }
+    const linksPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=issuelinks$/.exec(target);
+    if (linksPath && method === 'GET') {
+      const issue = this.mustIssue(linksPath[1]);
+      return {
+        status: 200,
+        body: {
+          key: issue.key,
+          fields: {
+            issuelinks: this.links
+              .filter((link) => link.inward === issue.key || link.outward === issue.key)
+              .map((link) => ({
+                type: { name: 'Relates' },
+                inwardIssue: { key: link.inward },
+                outwardIssue: { key: link.outward },
+              })),
+          },
+        },
+      };
     }
     const indexedPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=status$/.exec(target);
     if (indexedPath && method === 'GET') {
@@ -174,6 +206,10 @@ class FakeJira implements JiraClient {
         issue.duedate = body['fields']['duedate'];
       }
       if (isRecord(body) && isRecord(body['update']) && Array.isArray(body['update']['labels'])) {
+        if (this.failNextLabelPut) {
+          this.failNextLabelPut = false;
+          return { status: 500, body: { errorMessages: ['label failed'] } };
+        }
         for (const entry of body['update']['labels']) {
           if (isRecord(entry) && typeof entry['add'] === 'string') {
             issue.labels.push(entry['add']);
@@ -808,7 +844,7 @@ describe('applyPrereadCompared', () => {
     assert.ok(qaSearch);
     assert.equal(
       bodyRecord(qaSearch)['jql'],
-      `issue.property[tabibu].ref = "${CASE_REF}" AND issue.property[tabibu].type = "qa"`,
+      `project = "LAB" AND issue.property[tabibu].ref = "${CASE_REF}" AND issue.property[tabibu].type = "qa"`,
     );
     assertBodiesCarryOnlyNamed(fake, prereadForbidden(e));
 
@@ -816,6 +852,30 @@ describe('applyPrereadCompared', () => {
     assert.equal(fake.calls.filter((call) => call.method === 'POST' && call.path === '/rest/api/3/issue').length, 1);
     assert.equal(fake.calls.filter((call) => call.path === '/rest/api/3/issueLink').length, 1);
     assertBodiesCarryOnlyNamed(fake, prereadForbidden(e));
+  });
+
+  it('a retry after the disagreement label failed adds the label and the link, with no second QA item', async () => {
+    const fake = new FakeJira();
+    const lab = fake.seedLab(CASE_REF, { statusCategory: 'done' });
+    const index = new FakeIndex();
+    const e = prereadEvent(false, 'High');
+    fake.failNextLabelPut = true;
+    await assert.rejects(applyPrereadCompared(fake, index, CFG, e), JiraError);
+    assert.ok(!lab.labels.includes('preread-disagreed'));
+    assert.equal(fake.links.length, 0);
+
+    assert.equal(await applyPrereadCompared(fake, index, CFG, e), 'qa-opened');
+    assert.ok(lab.labels.includes('preread-disagreed'));
+    assert.equal(fake.calls.filter((call) => call.method === 'POST' && call.path === '/rest/api/3/issue').length, 1);
+    assert.deepEqual(fake.links, [{ inward: 'LAB-101', outward: lab.key }]);
+    const qa = fake.issues.find((issue) => issue.key === 'LAB-101');
+    assert.deepEqual(qa?.property, {
+      ref: CASE_REF,
+      type: 'qa',
+      synthetic: true,
+      lastEventAt: e.occurredAt,
+      history: [],
+    });
   });
 
   it('only labels the lab item on agreement', async () => {

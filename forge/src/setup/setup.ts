@@ -346,8 +346,11 @@ export async function setUp(
   }
   const serviceDeskId = await serviceDeskIdFor(jira);
   const existingTypes = await listRequestTypes(jira, serviceDeskId);
+  // The fallback must be a native type: ensureRequestTypes appends the
+  // types it creates (Summary-only forms) to this same list.
+  const nativeTypes = [...existingTypes];
   const requestTypeIds = await ensureRequestTypes(jira, serviceDeskId, existingTypes, log);
-  const requestTypeId = fallbackRequestTypeId(existingTypes);
+  const requestTypeId = fallbackRequestTypeId(nativeTypes);
   return {
     lab: { projectKey: 'TLAB' },
     outbreak: {

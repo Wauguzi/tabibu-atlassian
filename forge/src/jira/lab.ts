@@ -31,7 +31,7 @@ const PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
 const LAB_DESCRIPTION =
   'Mirrored from Tabibu. The case, the patient and every clinical detail stay in Tabibu; this item follows its stage.';
 
-const nairobiDate = new Intl.DateTimeFormat('en-CA', {
+export const nairobiDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Nairobi',
   year: 'numeric',
   month: '2-digit',
@@ -300,6 +300,66 @@ async function addLabel(jira: JiraClient, key: string, label: string, what: stri
   });
 }
 
+// Read before writing, so a healthy item costs reads only on a retry.
+async function readLabels(jira: JiraClient, key: string): Promise<Set<string>> {
+  const body = await callOk(jira, 'GET', route`/rest/api/3/issue/${key}?fields=labels`, 'read labels');
+  const fields: unknown = isRecord(body) ? body['fields'] : undefined;
+  const labels: unknown = isRecord(fields) ? fields['labels'] : undefined;
+  if (!Array.isArray(labels)) {
+    throw new Error('read labels: malformed labels response');
+  }
+  return new Set(labels.filter((label): label is string => typeof label === 'string'));
+}
+
+async function ensureLabel(jira: JiraClient, key: string, label: string, what: string): Promise<void> {
+  if (!(await readLabels(jira, key)).has(label)) {
+    await addLabel(jira, key, label, what);
+  }
+}
+
+function storedPropertyValue(body: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(body)) {
+    return undefined;
+  }
+  const value: unknown = body['value'];
+  return isRecord(value) ? value : body;
+}
+
+// A QA item whose first attempt failed after its create has no property yet.
+async function ensureQaProperty(jira: JiraClient, key: string, property: TabibuProperty): Promise<void> {
+  const stored = storedPropertyValue(await readProperty(jira, key));
+  if (stored?.['ref'] === property.ref && stored?.['type'] === 'qa') {
+    return;
+  }
+  await putProperty(jira, key, property);
+}
+
+async function ensureLink(jira: JiraClient, labKey: string, qaKey: string): Promise<void> {
+  const body = await callOk(jira, 'GET', route`/rest/api/3/issue/${labKey}?fields=issuelinks`, 'read links');
+  const fields: unknown = isRecord(body) ? body['fields'] : undefined;
+  const links: unknown = isRecord(fields) ? fields['issuelinks'] : undefined;
+  if (!Array.isArray(links)) {
+    throw new Error('read links: malformed issuelinks response');
+  }
+  const linked = links.some((entry) => {
+    if (!isRecord(entry)) {
+      return false;
+    }
+    const inward: unknown = entry['inwardIssue'];
+    const outward: unknown = entry['outwardIssue'];
+    return (
+      (isRecord(inward) && inward['key'] === qaKey) || (isRecord(outward) && outward['key'] === qaKey)
+    );
+  });
+  if (!linked) {
+    await callOk(jira, 'POST', route`/rest/api/3/issueLink`, 'link QA item', {
+      type: { name: 'Relates' },
+      inwardIssue: { key: qaKey },
+      outwardIssue: { key: labKey },
+    });
+  }
+}
+
 export async function applyCaseStage(
   jira: JiraClient,
   index: IssueIndex,
@@ -389,9 +449,20 @@ export async function applyPrereadCompared(
     await addLabel(jira, lab.key, 'preread-agreed', 'label lab item agreed');
     return 'agreed';
   }
-  const qaJql = `issue.property[tabibu].ref = "${payload.caseRef}" AND issue.property[tabibu].type = "qa"`;
+  const qaJql = `project = "${cfg.projectKey}" AND issue.property[tabibu].ref = "${payload.caseRef}" AND issue.property[tabibu].type = "qa"`;
   const existingQa = await findIssueByIndex(jira, index, payload.caseRef, 'qa', qaJql, 'search QA item');
   if (existingQa) {
+    // A retry finishes what a partial first attempt left: the property,
+    // the link, and the label on the lab item.
+    await ensureQaProperty(jira, existingQa.key, {
+      ref: payload.caseRef,
+      type: 'qa',
+      synthetic: e.synthetic,
+      lastEventAt: e.occurredAt,
+      history: [],
+    });
+    await ensureLink(jira, lab.key, existingQa.key);
+    await ensureLabel(jira, lab.key, 'preread-disagreed', 'label lab item disagreed');
     return 'qa-opened';
   }
   const created = await callOk(jira, 'POST', route`/rest/api/3/issue`, 'create QA item', {

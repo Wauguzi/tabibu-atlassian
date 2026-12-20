@@ -106,11 +106,11 @@ export function caseStageChanged(input: CaseStageInput): Envelope | null {
   if (!CASE_STAGES.has(stage)) return null;
 
   const rows = [...input.log].sort((a, b) => Number(a.seq ?? 0) - Number(b.seq ?? 0));
-  const history = rows
+  const fullHistory = rows
     .map((r) => ({ stage: text(r.toStage), at: isoOrNull(r.createdAt) }))
     .filter((h): h is { stage: string; at: string } => CASE_STAGES.has(h.stage) && h.at !== null)
-    .filter((h, i, all) => i === 0 || all[i - 1].stage !== h.stage)
-    .slice(-HISTORY_LIMIT);
+    .filter((h, i, all) => i === 0 || all[i - 1].stage !== h.stage);
+  const history = fullHistory.slice(-HISTORY_LIMIT);
 
   const ids = Array.isArray(doc.tests) ? doc.tests.map((t: DocumentData) => text(t?.labTestId)) : [];
   const testId = ids.find((id: string) => TURNAROUND_HOURS.has(id)) ?? ids[0] ?? '';
@@ -118,7 +118,8 @@ export function caseStageChanged(input: CaseStageInput): Envelope | null {
   if (!test) return null;
   const turnaroundHours = TURNAROUND_HOURS.get(test.labTestId) ?? DEFAULT_TURNAROUND_HOURS;
 
-  const requestedAt = history.find((h) => h.stage === 'PathologistRequested')?.at ?? null;
+  // Before slicing: a long history must not lose the due date.
+  const requestedAt = fullHistory.find((h) => h.stage === 'PathologistRequested')?.at ?? null;
   const dueAt = requestedAt
     ? new Date(Date.parse(requestedAt) + turnaroundHours * 3_600_000).toISOString()
     : null;
@@ -265,7 +266,7 @@ export const alertRetracted = (input: AlertBase): Envelope =>
 
 // Every path an event may carry; `[]` is an array element. Anything else throws.
 const ENVELOPE_PATHS = ['v', 'eventId', 'type', 'occurredAt', 'facilityRef', 'synthetic', 'source', 'payload'];
-const PAYLOAD_PATHS: Record<EventType, readonly string[]> = {
+export const PAYLOAD_PATHS: Record<EventType, readonly string[]> = {
   'case.stageChanged': [
     'caseRef',
     'test',

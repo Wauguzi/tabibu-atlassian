@@ -11,6 +11,7 @@ import {
   handleRemote,
   KeySet,
   parseWriteBack,
+  signalApprovers,
   WRITE_BACKS,
   type RemoteDeps,
 } from './atlassian-remote';
@@ -47,7 +48,7 @@ function fit(over: Record<string, unknown> = {}, key = atlassianKey.privateKey, 
 const tick = (over: Record<string, unknown> = {}) => ({
   op: 'checklist.progress',
   alertRef: ALERT,
-  stepKey: 'notify-county',
+  stepKey: 'verify-confirm',
   done: true,
   doneCount: 1,
   total: 8,
@@ -113,7 +114,7 @@ describe('atlassian-remote', () => {
     assert.equal(doc.id, `${ALERT}__demo`);
     assert.deepEqual(
       { doneCount: doc.doneCount, total: doc.total, steps: doc.steps },
-      { doneCount: 1, total: 8, steps: { 'notify-county': { done: true, at: '2026-12-18T11:00:00.000Z' } } },
+      { doneCount: 1, total: 8, steps: { 'verify-confirm': { done: true, at: '2026-12-18T11:00:00.000Z' } } },
     );
   });
 
@@ -172,7 +173,7 @@ describe('atlassian-remote', () => {
     await call(tick({ done: false, doneCount: 1, at: '2026-12-18T11:00:00.000Z' }));
     const [doc] = await writeBacks();
     assert.equal(doc.doneCount, 2);
-    assert.deepEqual(doc.steps, { 'notify-county': { done: true, at: '2026-12-18T11:05:00.000Z' } });
+    assert.deepEqual(doc.steps, { 'verify-confirm': { done: true, at: '2026-12-18T11:05:00.000Z' } });
   });
 
   it('keeps each step, and the counts from the newest tick', async () => {
@@ -180,7 +181,7 @@ describe('atlassian-remote', () => {
     await call(tick({ stepKey: 'line-list', doneCount: 2, at: '2026-12-18T11:02:00.000Z' }));
     const [doc] = await writeBacks();
     assert.equal(doc.doneCount, 2);
-    assert.deepEqual(Object.keys(doc.steps as object).sort(), ['line-list', 'notify-county']);
+    assert.deepEqual(Object.keys(doc.steps as object).sort(), ['line-list', 'verify-confirm']);
   });
 
   it('stores the newest QA outcome', async () => {
@@ -253,6 +254,75 @@ describe('atlassian-remote', () => {
     assert.deepEqual(out.logs, ['checklist signal failed']);
   });
 
+  it('refuses a tick whose at is more than five minutes in the future', async () => {
+    const out = await call(tick({ at: '2099-01-01T00:00:00.000Z' }));
+    assert.equal(out.status, 400);
+    assert.deepEqual(await writeBacks(), []);
+    assert.ok(out.logs.some((l) => l.includes('demo') && l.includes('too far in future')));
+  });
+
+  it('refuses a tick for a step key that is not a known checklist step', async () => {
+    const out = await call(tick({ stepKey: 'notify-the-county' }));
+    assert.equal(out.status, 400);
+    assert.deepEqual(await writeBacks(), []);
+  });
+
+  it('signals a delivered alert too', async () => {
+    await seedAlert('a1', 'Delivered');
+    const out = await call(
+      tick({ alertRef: refOf(REF_KEY, 'alert', 'a1'), done: false }),
+      fit(),
+      'POST',
+      deps(REF_KEY),
+    );
+    assert.equal(out.status, 200);
+    const docs = await signals();
+    assert.equal(docs.length, 1);
+    assert.equal(docs[0]?.id, 'a1');
+    assert.deepEqual(Object.keys(docs[0] ?? {}).sort(), ['at', 'id']);
+  });
+
+  it('keeps the signal at the newest receive time when ticks signal out of order', async () => {
+    await seedAlert('a1', 'Approved');
+    const { deps: d } = deps(REF_KEY);
+    const wb = {
+      op: 'checklist.progress' as const,
+      alertRef: refOf(REF_KEY, 'alert', 'a1'),
+      stepKey: 'verify-confirm',
+      done: true,
+      doneCount: 1,
+      total: 11,
+      at: NOW.toISOString(),
+    };
+    const earlier = '2026-12-18T12:00:00.000Z';
+    const later = '2026-12-18T12:05:00.000Z';
+    await Promise.all([signalApprovers(d, wb, earlier), signalApprovers(d, wb, later)]);
+    await signalApprovers(d, wb, earlier);
+    const docs = await signals();
+    assert.equal(docs.length, 1);
+    assert.equal(docs[0]?.at, later);
+  });
+
+  it('answers 503 when the signing keys cannot be fetched, fetching at most once a minute', async () => {
+    let loads = 0;
+    const failing = new KeySet(async () => {
+      loads += 1;
+      throw new Error('jwks down');
+    });
+    const { deps: d, logs } = deps();
+    const req = {
+      method: 'POST',
+      authorization: `Bearer ${fit()}`,
+      rawBody: Buffer.from(JSON.stringify(tick())),
+    };
+    assert.equal((await handleRemote(req, failing, d)).status, 503);
+    assert.equal((await handleRemote(req, failing, d)).status, 503);
+    assert.equal(loads, 1);
+    assert.ok(logs.includes('atlassian key fetch failed'));
+    await assert.rejects(failing.key('k1', NOW.getTime() + 61_000));
+    assert.equal(loads, 2);
+  });
+
   it('never signals for a QA outcome', async () => {
     await seedAlert('a1', 'Approved');
     const out = await call(
@@ -275,6 +345,7 @@ describe('parseWriteBack', () => {
       { op: 'case.close', caseRef: CASE },
       tick({ alertRef: 'alert_XYZ' }),
       tick({ stepKey: 'Notify County' }),
+      tick({ stepKey: 'notify-the-county' }),
       tick({ doneCount: 9 }),
       tick({ total: 0, doneCount: 0 }),
       tick({ doneCount: 1.5 }),

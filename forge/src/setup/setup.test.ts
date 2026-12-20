@@ -422,6 +422,19 @@ describe('setUp', () => {
     }
   });
 
+  it('falls back to a native type even when creating the four types succeeds', async () => {
+    const fake = new FakeJira();
+    fake.requestTypes = [
+      { id: '11', name: 'Alpha' },
+      { id: '12', name: 'Beta' },
+    ];
+    const result = await setUp(fake, LEAD);
+    // Not the just-created "Account help": its form is Summary-only, so a
+    // request filed under it can be refused.
+    assert.equal(result.services.requestTypeId, '11');
+    assert.ok(result.services.requestTypeIds);
+  });
+
   it('refuses a bad leadAccountId before any call', async () => {
     for (const lead of ['', 'has space', 'bad!id']) {
       const fake = new FakeJira();

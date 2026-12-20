@@ -44,6 +44,7 @@ import {
 import {
   onCaseWrittenForAtlassian,
   onPublicAlertWrittenForAtlassian,
+  runPublish,
   type PublishDeps,
 } from './atlassian-publish';
 import { handleRemote, JWKS_URL, KeySet } from './atlassian-remote';
@@ -490,11 +491,14 @@ function publishDeps(): PublishDeps {
 export const atlassianOnCaseWritten = onDocumentWritten(
   { document: 'cases/{caseUid}', retry: true, timeoutSeconds: 60, secrets: [atlassianRefKey] },
   async (event) => {
-    await onCaseWrittenForAtlassian(
-      publishDeps(),
-      event.params.caseUid,
-      event.data?.before.data(),
-      event.data?.after.data(),
+    const deps = publishDeps();
+    await runPublish(deps, event.time, 'case', () =>
+      onCaseWrittenForAtlassian(
+        deps,
+        event.params.caseUid,
+        event.data?.before.data(),
+        event.data?.after.data(),
+      ),
     );
   },
 );
@@ -502,11 +506,14 @@ export const atlassianOnCaseWritten = onDocumentWritten(
 export const atlassianOnPublicAlertWritten = onDocumentWritten(
   { document: 'publicAlerts/{alertUid}', retry: true, timeoutSeconds: 60, secrets: [atlassianRefKey] },
   async (event) => {
-    await onPublicAlertWrittenForAtlassian(
-      publishDeps(),
-      event.params.alertUid,
-      event.data?.before.data(),
-      event.data?.after.data(),
+    const deps = publishDeps();
+    await runPublish(deps, event.time, 'publicAlert', () =>
+      onPublicAlertWrittenForAtlassian(
+        deps,
+        event.params.alertUid,
+        event.data?.before.data(),
+        event.data?.after.data(),
+      ),
     );
   },
 );

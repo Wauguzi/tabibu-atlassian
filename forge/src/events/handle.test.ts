@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 
 import type { AnyEnvelope } from '../contract';
+import { JiraError } from '../jira/client';
 import type { Claim, EventLedger } from '../store/kvs';
-import { handleEvent, RetryableError, type HandleDeps } from './handle';
+import { handleEvent, type HandleDeps } from './handle';
 import { sign, WINDOW_MS } from './verify';
 
 const SECRET = 'a-pairing-secret-for-tests';
@@ -164,11 +165,11 @@ describe('handleEvent', () => {
     assert.equal((await handleEvent(request(alert), deps)).statusCode, 200);
   });
 
-  it('frees the claim when applying fails, so the retry applies it', async () => {
+  it('answers 503 to a Jira 5xx, frees the claim, so the retry applies it', async () => {
     let fail = true;
     const { deps, applied, ledger } = setup({
       apply: async (e) => {
-        if (fail) throw new RetryableError('Jira said 503');
+        if (fail) throw new JiraError(503, 'Jira said 503');
         applied.push(e);
       },
     });
@@ -179,10 +180,25 @@ describe('handleEvent', () => {
     assert.equal(applied.length, 1);
   });
 
-  it('answers 500 to a failure a retry will not fix, and logs no event content', async () => {
-    const { deps, logs } = setup({ apply: async () => Promise.reject(new TypeError('Amina Otieno')) });
-    assert.equal((await handleEvent(request(event), deps)).statusCode, 500);
-    assert.ok(logs.every((l) => !l.includes('Amina')));
+  it('answers 422 to a permanent Jira 4xx and frees the claim', async () => {
+    const { deps, ledger } = setup({
+      apply: async () => Promise.reject(new JiraError(400, 'create refused')),
+    });
+    assert.equal((await handleEvent(request(event), deps)).statusCode, 422);
+    assert.equal(ledger.state.has(event.eventId), false);
+  });
+
+  it('answers 422 to a failure a retry will not fix, and logs no event content', async () => {
+    const { deps, logs } = setup({ apply: async () => Promise.reject(new Error('invalid project key')) });
+    assert.equal((await handleEvent(request(event), deps)).statusCode, 422);
+    assert.ok(logs.every((l) => !l.includes('invalid project key')));
+  });
+
+  it('answers 503 to a network failure', async () => {
+    const { deps } = setup({
+      apply: async () => Promise.reject(new TypeError('fetch failed')),
+    });
+    assert.equal((await handleEvent(request(event), deps)).statusCode, 503);
   });
 
   it('answers 503 while another delivery holds the claim', async () => {

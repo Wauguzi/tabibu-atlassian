@@ -8,6 +8,8 @@ import {
   alertRetracted,
   caseStageChanged,
   checked,
+  pathsOf,
+  PAYLOAD_PATHS,
   prereadCompared,
   refOf,
   type Envelope,
@@ -144,6 +146,70 @@ describe('atlassian-events', () => {
     );
   });
 
+  // The bridge report section 3 table, written out in full paths. Adding a
+  // field to both the allowlist and a builder fails here.
+  const SECTION_3: Record<string, readonly string[]> = {
+    'case.stageChanged': [
+      'caseRef',
+      'test',
+      'test.id',
+      'test.name',
+      'test.type',
+      'priority',
+      'stage',
+      'stageAt',
+      'history',
+      'history[]',
+      'history[].stage',
+      'history[].at',
+      'turnaroundHours',
+      'dueAt',
+      'pathologist',
+      'pathologist.displayName',
+      'pathologist.role',
+    ],
+    'case.prereadCompared': ['caseRef', 'band', 'agrees', 'signedAt'],
+    'alert.approved': [
+      'alertRef',
+      'disease',
+      'disease.id',
+      'disease.name',
+      'county',
+      'county.id',
+      'county.name',
+      'epiWeek',
+      'count',
+      'audience',
+      'approvedText',
+      'approvedText.en',
+      'approvedText.sw',
+      'guidance',
+      'guidance[]',
+      'guidance[].title',
+      'guidance[].url',
+    ],
+    'alert.countChanged': ['alertRef', 'count', 'at'],
+    'alert.delivered': ['alertRef', 'phase', 'at'],
+    'alert.retracted': ['alertRef', 'at'],
+  };
+
+  it('pins the allowlist and every built payload to the same paths', () => {
+    for (const [type, expected] of Object.entries(SECTION_3)) {
+      assert.deepEqual(
+        [...(PAYLOAD_PATHS[type as keyof typeof PAYLOAD_PATHS] ?? [])].sort(),
+        [...expected].sort(),
+        `allowlist for ${type}`,
+      );
+    }
+    for (const event of allEvents()) {
+      assert.deepEqual(
+        [...new Set(pathsOf(event.payload))].sort(),
+        [...(SECTION_3[event.type] ?? [])].sort(),
+        `built payload for ${event.type}`,
+      );
+    }
+  });
+
   it('mirrors the stage with a keyed case ref, the catalogue test and a due date', () => {
     const [stage] = allEvents();
     assert.equal(stage.type, 'case.stageChanged');
@@ -162,6 +228,24 @@ describe('atlassian-events', () => {
       { stage: 'PathologistAccepted', at: '2026-12-10T09:00:00.000Z' },
     ]);
     assert.deepEqual(stage.payload.pathologist, { displayName: 'Dr. Wanjiru Kamau', role: 'Pathologist' });
+  });
+
+  it('keeps its due date when the history runs past the twenty kept', () => {
+    const log = [
+      { seq: 1, toStage: 'PathologistAccepted', createdAt: '2026-12-09T07:00:00.000Z' },
+      { seq: 2, toStage: 'PathologistRequested', createdAt: '2026-12-09T08:00:00.000Z' },
+    ];
+    for (let seq = 3; seq <= 25; seq += 1) {
+      log.push({
+        seq,
+        toStage: seq % 2 === 1 ? 'PathologistAccepted' : 'PathologistRequested',
+        createdAt: new Date(Date.parse('2026-12-09T08:00:00.000Z') + seq * 3_600_000).toISOString(),
+      });
+    }
+    const stage = caseStageChanged({ key: KEY, caseUid: SECRETS.caseUid, doc: caseDoc, log, synthetic: true });
+    assert.ok(stage);
+    assert.equal((stage.payload.history as unknown[]).length, 20);
+    assert.equal(stage.payload.dueAt, '2026-12-14T08:00:00.000Z');
   });
 
   it('sends nothing for an order no pathologist was asked about', () => {
