@@ -73,6 +73,28 @@ page and pair it with `make atlassian-pair`, which stores the site's secret serv
 from a hidden prompt. Before you push the app, run `make forge-check` from the
 repository root: it lints, tests and runs the Forge linter over `forge/`.
 
+### Try it on your own site
+
+You need a site with Jira, Jira Service Management, Confluence and Rovo, as a site or Jira
+administrator. Everything below is synthetic; no Firebase account is needed.
+
+1. Install the app, then open Jira > Settings > Apps > Tabibu and click **Set up Tabibu**.
+   Expect "Ready. Created: TLAB, TOUT, TSVC.", and four request types on the desk.
+2. Click **Start the demo county**. Expect about three minutes of synthetic cases, one
+   outbreak alert and two patient requests, arriving through the same checks as live events.
+3. Open the incident in Tabibu Outbreaks: eleven IDSR steps sit under it as sub-tasks. Move
+   one to Done. On a site paired with Tabibu, the approving doctor's Alert sent screen counts
+   it; on yours the tick stays in Jira.
+4. In Rovo chat, ask the Outbreak coordinator "Draft today's situation report". Expect an
+   unpublished Confluence page labelled `rovo-draft`. The agents save to the space with the key
+   `TABIBU` unless you name another one.
+5. Ask the Lab QA analyst "How did the pre-read agree this month?", and Patient services
+   triage, from a request, "Suggest a reply to this request": counts with no names, and an
+   internal comment rather than a reply.
+
+Known limits: each agent is listed twice in Rovo chat's agent list, and the issue panel has no
+deep link into the app.
+
 What crosses is shapes, not stories. Signed events carry keyed references, stages,
 times and the approved alert text, and nothing patient-identifiable or clinical ever
 leaves Firebase. The full picture, the envelope, the allowlist and the pairing, is in
