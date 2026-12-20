@@ -98,7 +98,8 @@ deep link into the app.
 What crosses is shapes, not stories. Signed events carry keyed references, stages,
 times and the approved alert text, and nothing patient-identifiable or clinical ever
 leaves Firebase. The full picture, the envelope, the allowlist and the pairing, is in
-the [Atlassian bridge](docs/architecture/reports/atlassian_bridge.md).
+the [Atlassian bridge](docs/architecture/reports/atlassian_bridge.md). What the Forge app reads,
+stores and sends from a site is in [PRIVACY.md](PRIVACY.md).
 
 ## The story in five beats
 
