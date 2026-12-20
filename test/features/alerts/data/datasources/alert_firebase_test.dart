@@ -241,6 +241,68 @@ void main() {
     });
   });
 
+  group('checklist reads', () {
+    test('fetchRecentlyDecided keeps decided alerts past the limit', () async {
+      for (var i = 0; i < 12; i++) {
+        await firestore.collection('alerts').doc('rejected-$i').set({
+          'status': 'Rejected',
+          'decidedAt':
+              '2026-12-${(10 + i).toString().padLeft(2, '0')}T08:00:00.000Z',
+        });
+      }
+      await firestore.collection('alerts').doc('approved').set({
+        'status': 'Approved',
+        'decidedAt': '2026-12-01T08:00:00.000Z',
+      });
+      await firestore.collection('alerts').doc('delivered').set({
+        'status': 'Delivered',
+        'decidedAt': '2026-12-02T08:00:00.000Z',
+      });
+
+      final rows = await remote.fetchRecentlyDecided();
+
+      expect(rows.map((a) => a.uid), ['delivered', 'approved']);
+    });
+
+    test(
+      'watchChecklistSignal maps missing and non-string times to empty',
+      () async {
+        expect(await remote.watchChecklistSignal('missing').first, '');
+
+        await firestore.collection('alertChecklistSignals').doc('a1').set({
+          'at': 42,
+        });
+        expect(await remote.watchChecklistSignal('a1').first, '');
+
+        await firestore.collection('alertChecklistSignals').doc('a1').set({
+          'at': '2026-12-19T00:45:31.518Z',
+        });
+        expect(
+          await remote.watchChecklistSignal('a1').first,
+          '2026-12-19T00:45:31.518Z',
+        );
+      },
+    );
+
+    test(
+      'fetchChecklistProgress reads a found-false reply as not found',
+      () async {
+        final result = _MockCallableResult();
+        when(() => result.data).thenReturn({'found': false});
+        when(
+          () => callable.call<dynamic>(any<dynamic>()),
+        ).thenAnswer((_) async => result);
+
+        final progress = await remote.fetchChecklistProgress('a1');
+
+        expect(progress.found, isFalse);
+        verify(
+          () => functions.httpsCallable('atlassianChecklistProgress'),
+        ).called(1);
+      },
+    );
+  });
+
   group('server reads', () {
     test('approver queue and single-row reads reach the server', () async {
       final recording = RecordingFirestore();

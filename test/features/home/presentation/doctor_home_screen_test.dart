@@ -639,11 +639,12 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.byType(ShortcutBento), findsOneWidget);
-      expect(find.text('Alert to approve'), findsOneWidget);
+      expect(find.text('Health alerts'), findsOneWidget);
+      expect(find.text('Alert to approve'), findsNothing);
       expect(find.text('Last sent · Nairobi'), findsOneWidget);
       expect(find.text('1 new'), findsNothing);
 
-      await tester.tap(find.text('Alert to approve'));
+      await tester.tap(find.text('Health alerts'));
       await tester.pumpAndSettle();
 
       expect(find.text('stub sent alert-sent'), findsOneWidget);

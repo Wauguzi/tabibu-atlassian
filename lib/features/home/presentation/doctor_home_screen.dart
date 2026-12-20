@@ -363,7 +363,9 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
       bottom: ShortcutTile(
         icon: Assets.icons.infoIcon,
         tone: .butter,
-        title: l10n.doctorHomeAlertTile,
+        title: oldest != null
+            ? l10n.doctorHomeAlertTile
+            : l10n.doctorHomeAlertTileSent,
         body: oldest != null
             ? oldest.countyName
             : l10n.doctorHomeAlertLastSent(newest!.countyName),

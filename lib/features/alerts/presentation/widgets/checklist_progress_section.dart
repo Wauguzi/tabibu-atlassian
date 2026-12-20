@@ -46,9 +46,9 @@ class ChecklistProgressSection extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             switch (state) {
               ChecklistProgressInitial() ||
-              ChecklistProgressLoadInProgress() => const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                child: Center(child: TabibuSpinner()),
+              ChecklistProgressLoadInProgress() => Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: LoadingView(semanticLabel: l10n.checklistProgressTitle),
               ),
               ChecklistProgressLoadFailure() => _Failure(
                 onRetry: () => _request(context),
@@ -141,34 +141,41 @@ class _StepRow extends StatelessWidget {
     final tick = progress.steps[step.value];
     final ticked = tick != null && tick.done;
     final at = ticked ? nairobiTimeOf(tick.at) : null;
-    return Row(
-      crossAxisAlignment: .start,
-      children: [
-        AssetIcon(
-          ticked
-              ? Assets.icons.checkSelectedIcon
-              : Assets.icons.checkUnselectedIcon,
-          size: 20,
+    return MergeSemantics(
+      child: Semantics(
+        checked: ticked,
+        child: Row(
+          crossAxisAlignment: .start,
+          children: [
+            ExcludeSemantics(
+              child: AssetIcon(
+                ticked
+                    ? Assets.icons.checkSelectedIcon
+                    : Assets.icons.checkUnselectedIcon,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(step.title(l10n), style: textTheme.bodyLarge),
+                  if (at != null) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      DateFormat('d MMM, h:mm a', language).format(at),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Text(step.title(l10n), style: textTheme.bodyLarge),
-              if (at != null) ...[
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  DateFormat('d MMM, h:mm a', language).format(at),
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

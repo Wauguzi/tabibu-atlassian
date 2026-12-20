@@ -3346,6 +3346,10 @@
     "@doctorHomeAlertTile": {
         "description": "Doctor home: alert tile title"
     },
+    "doctorHomeAlertTileSent": "Health alerts",
+    "@doctorHomeAlertTileSent": {
+        "description": "Doctor home: alert tile title when nothing is waiting to approve"
+    },
     "doctorHomeAlertLastSent": "Last sent · {county}",
     "@doctorHomeAlertLastSent": {
         "description": "Doctor home: alert tile body when nothing is waiting, naming the newest sent alert's county",
@@ -5734,13 +5738,55 @@
     "@alertReviewSentTitle": {
         "description": "Alert sent title"
     },
-    "alertReviewApprovedSent": "Approved and sent",
+    "alertReviewApprovedSent": "Approved",
     "@alertReviewApprovedSent": {
-        "description": "Alert sent headline"
+        "description": "Alert sent headline before delivery finishes; true whether delivery is running or held"
     },
-    "alertReviewSentBody": "Doctors were told first. Patients are being notified now.",
+    "alertReviewSentBody": "It goes to doctors first, then to patients.",
     "@alertReviewSentBody": {
-        "description": "Alert sent body"
+        "description": "Alert sent body before delivery finishes, for an alert to doctors then patients"
+    },
+    "alertReviewSentBodyClinicians": "It goes to doctors only.",
+    "@alertReviewSentBodyClinicians": {
+        "description": "Alert sent body before delivery finishes, for a doctors-only alert"
+    },
+    "alertReviewDeliveredAllHeadline": "Sent to doctors and patients",
+    "@alertReviewDeliveredAllHeadline": {
+        "description": "Alert sent headline when delivery reached everyone"
+    },
+    "alertReviewDeliveredAllBody": "Doctors and patients in {county} have been told.",
+    "@alertReviewDeliveredAllBody": {
+        "description": "Alert sent body when delivery reached everyone, naming the county",
+        "placeholders": {
+            "county": {
+                "type": "String"
+            }
+        }
+    },
+    "alertReviewDeliveredCliniciansHeadline": "Sent to doctors",
+    "@alertReviewDeliveredCliniciansHeadline": {
+        "description": "Alert sent headline for a doctors-only alert"
+    },
+    "alertReviewDeliveredCliniciansBody": "This alert was for doctors only.",
+    "@alertReviewDeliveredCliniciansBody": {
+        "description": "Alert sent body for a doctors-only alert"
+    },
+    "alertReviewStoppedHeadline": "Patient notice stopped",
+    "@alertReviewStoppedHeadline": {
+        "description": "Alert sent headline when the patient notice was stopped"
+    },
+    "alertReviewStoppedBody": "Doctors were told. The notice to patients was stopped because the evidence changed.",
+    "@alertReviewStoppedBody": {
+        "description": "Alert sent body when the patient notice was stopped"
+    },
+    "alertReviewApprovedBy": "Approved by {name}",
+    "@alertReviewApprovedBy": {
+        "description": "Alert sent line naming who approved the alert",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
     },
     "checklistProgressTitle": "Response checklist",
     "@checklistProgressTitle": {

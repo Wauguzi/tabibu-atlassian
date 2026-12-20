@@ -25,45 +25,44 @@ class ChecklistProgressBloc
     Emitter<ChecklistProgressState> emit,
   ) async {
     emit(const ChecklistProgressLoadInProgress());
-    try {
-      final progress = await _alerts.fetchChecklistProgress(event.alertUid);
-      emit(ChecklistProgressLoadSuccess(progress: progress));
-    } on Object catch (e) {
-      emit(ChecklistProgressLoadFailure(error: _toAppError(e)));
-      return;
+    // Only the newest read may emit, so overlapping reads can't land out of
+    // order. A failed re-read keeps the last good progress on screen.
+    var latest = 0;
+    var shown = false;
+    final reads = <Future<void>>[];
+    void read() {
+      final mine = ++latest;
+      reads.add(() async {
+        try {
+          final progress = await _alerts.fetchChecklistProgress(event.alertUid);
+          if (mine != latest || emit.isDone) return;
+          shown = true;
+          emit(ChecklistProgressLoadSuccess(progress: progress));
+        } on Object catch (e) {
+          if (mine != latest || emit.isDone || shown) return;
+          emit(ChecklistProgressLoadFailure(error: _toAppError(e)));
+        }
+      }());
     }
-    // Watch for the next tick: each new signal time re-reads the progress,
-    // keeping the last good one on screen while it reloads. The first
-    // snapshot only sets the baseline. A stream error ends the watch and
-    // leaves the current state alone; the manual refresh still works.
-    var first = true;
+
+    read();
+    // The first signal re-reads too: a tick stored between the first read
+    // and the listener attaching would otherwise be taken as already seen.
     String? lastAt;
     try {
       await emit.onEach<String>(
         _alerts.watchChecklistSignal(event.alertUid),
-        onData: (at) async {
-          if (first) {
-            first = false;
-            lastAt = at;
-            return;
-          }
+        onData: (at) {
           if (at.isEmpty || at == lastAt) return;
           lastAt = at;
-          try {
-            final progress = await _alerts.fetchChecklistProgress(
-              event.alertUid,
-            );
-            emit(ChecklistProgressLoadSuccess(progress: progress));
-          } on Object catch (_) {
-            // Keep the last good progress on screen.
-          }
+          read();
         },
-        onError: (_, _) {
-          // Keep the last good progress on screen; the manual refresh works.
-        },
+        onError: (_, _) {},
       );
     } on Object catch (_) {
-      // The signal stream ended; what is on screen stays on screen.
+      // The live signal is a bonus; Refresh still works without it.
     }
+    // Every read finishes inside the handler, so none emits after it.
+    await Future.wait(reads);
   }
 }

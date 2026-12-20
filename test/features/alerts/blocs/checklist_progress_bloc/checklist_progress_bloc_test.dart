@@ -106,47 +106,47 @@ void main() {
       },
     );
 
-    test(
-      'a signal tick re-fetches once; the first snapshot never does',
-      () async {
-        final controller = StreamController<String>();
-        addTearDown(controller.close);
-        var fetches = 0;
-        when(() => alerts.fetchChecklistProgress('a1')).thenAnswer((_) async {
-          fetches += 1;
-          return fetches == 1 ? _progress : _progressLater;
-        });
-        when(
-          () => alerts.watchChecklistSignal('a1'),
-        ).thenAnswer((_) => controller.stream);
-        final bloc = build();
-        final states = <ChecklistProgressState>[];
-        final sub = bloc.stream.listen(states.add);
-        addTearDown(sub.cancel);
-        addTearDown(bloc.close);
+    test('reads at once, re-reads on the first signal and on each new one, '
+        'and never on a repeat', () async {
+      final controller = StreamController<String>();
+      addTearDown(controller.close);
+      var fetches = 0;
+      when(() => alerts.fetchChecklistProgress('a1')).thenAnswer((_) async {
+        fetches += 1;
+        return fetches == 1 ? _progress : _progressLater;
+      });
+      when(
+        () => alerts.watchChecklistSignal('a1'),
+      ).thenAnswer((_) => controller.stream);
+      final bloc = build();
+      final states = <ChecklistProgressState>[];
+      final sub = bloc.stream.listen(states.add);
+      addTearDown(sub.cancel);
+      addTearDown(bloc.close);
 
-        bloc.add(const ChecklistProgressRequested(alertUid: 'a1'));
-        await _flush();
-        expect(fetches, 1);
+      bloc.add(const ChecklistProgressRequested(alertUid: 'a1'));
+      await _flush();
+      expect(fetches, 1);
 
-        controller.add('2026-12-19T00:45:31.518Z');
-        await _flush();
-        expect(fetches, 1);
+      // A tick stored before the listener attached arrives as the first
+      // signal, so it is read rather than taken as already seen.
+      controller.add('2026-12-19T00:45:31.518Z');
+      await _flush();
+      expect(fetches, 2);
 
-        controller.add('2026-12-19T00:45:31.518Z');
-        await _flush();
-        expect(fetches, 1);
+      controller.add('2026-12-19T00:45:31.518Z');
+      await _flush();
+      expect(fetches, 2);
 
-        controller.add('2026-12-19T00:50:31.518Z');
-        await _flush();
-        expect(fetches, 2);
-        expect(states, [
-          const ChecklistProgressLoadInProgress(),
-          const ChecklistProgressLoadSuccess(progress: _progress),
-          const ChecklistProgressLoadSuccess(progress: _progressLater),
-        ]);
-      },
-    );
+      controller.add('2026-12-19T00:50:31.518Z');
+      await _flush();
+      expect(fetches, 3);
+      expect(states, [
+        const ChecklistProgressLoadInProgress(),
+        const ChecklistProgressLoadSuccess(progress: _progress),
+        const ChecklistProgressLoadSuccess(progress: _progressLater),
+      ]);
+    });
 
     test('a signal stream error keeps the last progress', () async {
       final controller = StreamController<String>();
@@ -161,6 +161,7 @@ void main() {
       addTearDown(bloc.close);
 
       bloc.add(const ChecklistProgressRequested(alertUid: 'a1'));
+      controller.add('2026-12-19T00:45:31.518Z');
       await _flush();
       expect(
         bloc.state,
@@ -174,7 +175,83 @@ void main() {
         bloc.state,
         const ChecklistProgressLoadSuccess(progress: _progress),
       );
-      verify(() => alerts.fetchChecklistProgress('a1')).called(1);
+      verify(() => alerts.fetchChecklistProgress('a1')).called(2);
+    });
+
+    test('only the newest read emits when reads land out of order', () async {
+      final controller = StreamController<String>();
+      addTearDown(controller.close);
+      final reads = [
+        Completer<ChecklistProgressModel>(),
+        Completer<ChecklistProgressModel>(),
+        Completer<ChecklistProgressModel>(),
+      ];
+      var calls = 0;
+      when(
+        () => alerts.fetchChecklistProgress('a1'),
+      ).thenAnswer((_) => reads[calls++].future);
+      when(
+        () => alerts.watchChecklistSignal('a1'),
+      ).thenAnswer((_) => controller.stream);
+      final bloc = build();
+      final states = <ChecklistProgressState>[];
+      final sub = bloc.stream.listen(states.add);
+      addTearDown(sub.cancel);
+      addTearDown(bloc.close);
+
+      bloc.add(const ChecklistProgressRequested(alertUid: 'a1'));
+      await _flush();
+      controller.add('2026-12-19T00:45:31.518Z');
+      await _flush();
+      controller.add('2026-12-19T00:50:31.518Z');
+      await _flush();
+      expect(calls, 3);
+
+      reads[2].complete(_progressLater);
+      await _flush();
+      reads[1].complete(_progress);
+      reads[0].complete(_progress);
+      await _flush();
+
+      expect(states, [
+        const ChecklistProgressLoadInProgress(),
+        const ChecklistProgressLoadSuccess(progress: _progressLater),
+      ]);
+    });
+
+    test('a read in flight when the signal closes still lands, inside the '
+        'handler', () async {
+      final controller = StreamController<String>();
+      final pending = Completer<ChecklistProgressModel>();
+      var calls = 0;
+      when(() => alerts.fetchChecklistProgress('a1')).thenAnswer((_) {
+        calls += 1;
+        return calls == 1 ? Future.value(_progress) : pending.future;
+      });
+      when(
+        () => alerts.watchChecklistSignal('a1'),
+      ).thenAnswer((_) => controller.stream);
+      final bloc = build();
+      final states = <ChecklistProgressState>[];
+      final sub = bloc.stream.listen(states.add);
+      addTearDown(sub.cancel);
+      addTearDown(bloc.close);
+
+      bloc.add(const ChecklistProgressRequested(alertUid: 'a1'));
+      await _flush();
+      controller.add('2026-12-19T00:50:31.518Z');
+      await _flush();
+      expect(calls, 2);
+
+      await controller.close();
+      pending.complete(_progressLater);
+      await _flush();
+
+      expect(states, [
+        const ChecklistProgressLoadInProgress(),
+        const ChecklistProgressLoadSuccess(progress: _progress),
+        const ChecklistProgressLoadSuccess(progress: _progressLater),
+      ]);
     });
   });
 }

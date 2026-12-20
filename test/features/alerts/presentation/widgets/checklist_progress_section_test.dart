@@ -81,6 +81,29 @@ void main() {
       expect(find.text('19 Dec, 3:45 AM'), findsOneWidget);
     });
 
+    testWidgets('a done step reports checked and an open step unchecked', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      when(
+        () => alerts.fetchChecklistProgress('a1'),
+      ).thenAnswer((_) async => _firstTicked);
+      bloc = ChecklistProgressBloc(alerts)
+        ..add(const ChecklistProgressRequested(alertUid: 'a1'));
+
+      await pumpSection(tester);
+
+      expect(
+        tester.getSemantics(find.text(l10n.checklistStepVerifyConfirm)),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+      expect(
+        tester.getSemantics(find.text(l10n.checklistStepNotifyNextLevel)),
+        isSemantics(isChecked: false, hasCheckedState: true),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('found false says no steps are ticked yet', (tester) async {
       when(
         () => alerts.fetchChecklistProgress('a1'),

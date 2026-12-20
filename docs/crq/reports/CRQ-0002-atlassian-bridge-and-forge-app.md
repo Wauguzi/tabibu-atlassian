@@ -198,6 +198,20 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   Cupertino control on iOS and on Android draws a 2 dp round-ended arc on the card surface at
   elevation 1; the round ends come from a progress-indicator theme scoped to its subtree, so the
   app theme is unchanged.
+- **The Alert sent screen tells the truth about every decided alert.** It said "Patients are
+  being notified" for an alert whose patient notice had stopped, been held, or was never meant to
+  go. It now reads the stored state: delivered to all, to clinicians only, stopped, or, before
+  delivery finishes, where it goes ("It goes to doctors first, then to patients", or "to doctors
+  only"), which stays true while delivery is held. A load that fails offers a retry instead of
+  spinning for ever, a held copy is always re-read, and the home tile reads "Health alerts"
+  rather than "Alert to approve" when nothing waits.
+- **The live checklist keeps the newest count, and loses no tick.** `ChecklistProgressBloc`
+  reads at once, so a silent Firestore never leaves the screen loading; it re-reads on the
+  signal's first value and on each new one, so a tick during the first read is not lost, and
+  numbers its reads so only the newest emits, without a superseded read marking the screen
+  failed. Steps carry their checked state to screen readers, the spinner is labelled,
+  `fetchRecentlyDecided` filters by status before its limit (with the `(status, decidedAt desc)`
+  index), and the screen-provided bloc is recorded as the one exception to architecture rule 8.
 
 ## 2. Business justification
 

@@ -70,18 +70,25 @@ class AlertFirebase {
       });
 
   /// The latest decided alerts, newest first, for the approver's home tile.
-  /// One ordered field, so no composite index is needed.
-  Future<List<AlertModel>> fetchRecentlyDecided() =>
-      _guard('Recently decided alerts', () async {
-        final snap = await _alerts
-            .orderBy('decidedAt', descending: true)
-            .limit(10)
-            .get(_server);
-        return [
-          for (final doc in snap.docs)
-            AlertModel.fromJson({'uid': doc.id, ...doc.data()}),
-        ].where((alert) => alert.isApprovedOrDelivered).toList();
-      });
+  /// The status filter runs in the query, before the limit, so rejections
+  /// cannot empty the tile; it needs the (status, decidedAt desc) index.
+  Future<List<AlertModel>> fetchRecentlyDecided() => _guard(
+    'Recently decided alerts',
+    () async {
+      final snap = await _alerts
+          .where(
+            'status',
+            whereIn: [AlertStatus.approved.value, AlertStatus.delivered.value],
+          )
+          .orderBy('decidedAt', descending: true)
+          .limit(10)
+          .get(_server);
+      return [
+        for (final doc in snap.docs)
+          AlertModel.fromJson({'uid': doc.id, ...doc.data()}),
+      ].where((alert) => alert.isApprovedOrDelivered).toList();
+    },
+  );
 
   /// The last checklist tick time for one alert, live from its signal doc.
   /// A missing doc gives an empty string; errors map like [_guard]'s.

@@ -218,7 +218,10 @@ Bloc, enforced by `bloc_lint` in CI. The rules:
    in the one `MultiBlocProvider` around `App`; a feature bloc joins that
    list, never a screen's own provider. A screen that keeps local state
    derived from a bloc seeds it from `bloc.state` on build rather than
-   waiting for an emission that may never come.
+   waiting for an emission that may never come. One exception:
+   `ChecklistProgressBloc` is provided by the Alert sent screen itself,
+   because it watches one alert's signal and dies with that screen,
+   instead of outliving it from the root.
 
 **UI consumers.** Use the narrowest widget for the job:
 
