@@ -9,7 +9,7 @@ export const panelCopy = {
   mirroredNote: 'Mirrored from Tabibu. Patient details and clinical content stay in Tabibu.',
   emptyTimeline: "Tabibu keeps this item's history.",
   notMirrored: 'This work item is not mirrored from Tabibu.',
-  openInApp: 'Open this case in the Tabibu app.',
+  openInApp: 'Open it in the Tabibu app.',
   stageLabels: {
     PathologistRequested: 'Pathologist requested',
     PathologistAccepted: 'Pathologist accepted',

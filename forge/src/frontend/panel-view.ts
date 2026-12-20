@@ -25,8 +25,7 @@ function parseTime(value: unknown): number {
   return Date.parse(value);
 }
 
-export function panelView(property: unknown, now: Date): PanelView {
-  void now;
+export function panelView(property: unknown): PanelView {
   if (!isRecord(property)) {
     return { kind: 'none' };
   }

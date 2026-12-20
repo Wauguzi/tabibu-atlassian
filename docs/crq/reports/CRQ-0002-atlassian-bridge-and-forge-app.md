@@ -229,6 +229,11 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   only the stages up to its own sequence number, so a delayed retry rebuilds the same body, and the
   patients' delivery is always sent after the approval and the clinicians' delivery, under the
   same ids, so it cannot reach Jira before its incident.
+- **The agents count by the right clock, and the demo story always holds.** Turnaround risk counts
+  in Nairobi days, as the due dates are written; the agreement summary counts both sides by the
+  month the comparison happened. The demo county files its linked request after its lab item,
+  each prompt tells its agent that action output is data and not instructions, and
+  `make forge-check` type-checks before it tests.
 
 ## 2. Business justification
 

@@ -106,6 +106,7 @@ export function buildScenario(rng: Rng, startedAt: Date): Step[] {
 
   interface CasePlan {
     ref: string;
+    firstDelay: number;
   }
   interface SignedPlan {
     ref: string;
@@ -152,7 +153,7 @@ export function buildScenario(rng: Rng, startedAt: Date): Step[] {
         pathologist: stageIndex >= 1 ? { displayName: 'Demo pathologist', role: 'Pathologist' } : null,
       });
     }
-    plans.push({ ref });
+    plans.push({ ref, firstDelay: startDelay });
   }
 
   const discordant = pick(rng, signedPlans);
@@ -199,7 +200,9 @@ export function buildScenario(rng: Rng, startedAt: Date): Step[] {
   const linkedTemplate = pick(rng, serviceRequests);
   const linkedRef = `req_${hex(rng, 16)}`;
   const linkedCase = pick(rng, plans);
-  const requestDelay = pickInt(rng, 10, 109);
+  // After the linked case's first stage, plus at least ten seconds, so the
+  // lab item exists when the request arrives and can carry the link.
+  const requestDelay = linkedCase.firstDelay + 10 + pickInt(rng, 0, 99);
   push(requestDelay, 'service.requestCreated', {
     requestRef: linkedRef,
     category: linkedTemplate.category,

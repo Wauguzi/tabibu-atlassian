@@ -1,7 +1,7 @@
 import { route, type JiraClient } from '../jira/client';
 import type { ConfluenceClient } from '../confluence/client';
 import { DEMO_LABEL } from '../contract';
-import type { LabConfig } from '../jira/lab';
+import { nairobiDate, type LabConfig } from '../jira/lab';
 import { MAX_CONTENT, saveDraftPage } from './draft';
 import type { ActionPayload } from './outbreak';
 
@@ -58,13 +58,12 @@ function parseMonth(value: unknown): string | undefined {
   return month !== undefined && MONTH_PATTERN.test(month) ? month : undefined;
 }
 
-function startOfUtcDay(timeMs: number): number {
-  const date = new Date(timeMs);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+function nairobiToday(now: Date): string {
+  return nairobiDate.format(now);
 }
 
-function utcDateString(timeMs: number): string {
-  return new Date(timeMs).toISOString().slice(0, 10);
+function addDays(dateString: string, days: number): string {
+  return new Date(Date.parse(dateString) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 function monthRange(month: string): { from: string; to: string } {
@@ -99,30 +98,6 @@ async function searchLab(
   return { issues: Array.isArray(issues) ? issues : [] };
 }
 
-// The search endpoint returns no total, so a count walks every page rather than trust one page.
-async function countLab(jira: JiraClient, jql: string): Promise<number | string> {
-  let count = 0;
-  let nextPageToken: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const res = await jira.call('POST', route`/rest/api/3/search/jql`, {
-      jql,
-      fields: ['id'],
-      maxResults: PAGE,
-      ...(nextPageToken !== undefined ? { nextPageToken } : {}),
-    });
-    if (res.status >= 300) {
-      return `Jira could not read the lab project (status ${res.status}).`;
-    }
-    const issues = field(res.body, 'issues');
-    count += Array.isArray(issues) ? issues.length : 0;
-    nextPageToken = text(field(res.body, 'nextPageToken'));
-    if (nextPageToken === undefined) {
-      return count;
-    }
-  }
-  return `There are more than ${PAGE * MAX_PAGES} lab cases in that month to count here.`;
-}
-
 function days(n: number): string {
   return n === 1 ? '1 day' : `${n} days`;
 }
@@ -140,9 +115,9 @@ export async function listTurnaroundRisk(
   if (withinDays === undefined) {
     return 'withinDays must be a whole number between 0 and 14.';
   }
-  const todayMs = startOfUtcDay(now.getTime());
-  const asOf = utcDateString(todayMs);
-  const dueLimit = utcDateString(todayMs + withinDays * DAY_MS);
+  const asOf = nairobiToday(now);
+  const todayMs = Date.parse(asOf);
+  const dueLimit = addDays(asOf, withinDays);
   const jql =
     `project = "${config.projectKey}" AND labels = "tabibu" AND labels != "tabibu-qa" ` +
     `AND statusCategory != Done AND duedate <= "${dueLimit}" ORDER BY duedate ASC`;
@@ -154,7 +129,7 @@ export async function listTurnaroundRisk(
     const summary = text(field(issue, 'fields', 'summary')) ?? '';
     const due = text(field(issue, 'fields', 'duedate')) ?? '';
     const dueMs = Date.parse(due);
-    const diffDays = Number.isNaN(dueMs) ? undefined : Math.round((startOfUtcDay(dueMs) - todayMs) / DAY_MS);
+    const diffDays = Number.isNaN(dueMs) ? undefined : Math.round((dueMs - todayMs) / DAY_MS);
     const risk =
       diffDays === undefined ? '' : diffDays < 0 ? `overdue by ${days(-diffDays)}` : diffDays === 0 ? 'due today' : `due in ${days(diffDays)}`;
     return {
@@ -165,7 +140,12 @@ export async function listTurnaroundRisk(
       risk,
     };
   });
-  return JSON.stringify({ asOf, withinDays, items });
+  return JSON.stringify({
+    asOf,
+    withinDays,
+    items,
+    ...(items.length === 50 ? { note: 'showing the first 50' } : {}),
+  });
 }
 
 function bandOf(description: unknown): Band {
@@ -183,25 +163,14 @@ export async function summariseAgreement(
   if (!config) {
     return NOT_SET_UP;
   }
-  const month = payload['month'] === undefined ? utcDateString(now.getTime()).slice(0, 7) : parseMonth(payload['month']);
+  const month = payload['month'] === undefined ? nairobiToday(now).slice(0, 7) : parseMonth(payload['month']);
   if (month === undefined) {
     return 'Month must be in YYYY-MM format.';
   }
   const range = monthRange(month);
-  const agreed = await countLab(
-    jira,
-    `project = "${config.projectKey}" AND labels = "preread-agreed" AND created >= "${range.from}" AND created < "${range.to}"`,
-  );
-  if (typeof agreed === 'string') {
-    return agreed;
-  }
-  const disagreed = await countLab(
-    jira,
-    `project = "${config.projectKey}" AND labels = "preread-disagreed" AND created >= "${range.from}" AND created < "${range.to}"`,
-  );
-  if (typeof disagreed === 'string') {
-    return disagreed;
-  }
+  // Both sides count by the month the comparison happened: disagreements
+  // are the QA items (created at the comparison), agreements carry the
+  // comparison time in their property history.
   const qaResult = await searchLab(
     jira,
     `project = "${config.projectKey}" AND labels = "tabibu-qa" AND created >= "${range.from}" AND created < "${range.to}" ORDER BY created ASC`,
@@ -221,6 +190,11 @@ export async function summariseAgreement(
       band,
     };
   });
+  const disagreed = qaItems.length;
+  const agreed = await countAgreedInMonth(jira, config, month);
+  if (typeof agreed === 'string') {
+    return agreed;
+  }
   const compared = agreed + disagreed;
   return JSON.stringify({
     month,
@@ -230,7 +204,61 @@ export async function summariseAgreement(
     agreementRate: compared === 0 ? null : Math.round((agreed / compared) * 1000) / 10,
     byBand,
     qaItems,
+    ...(qaItems.length === 100 ? { note: 'showing the first 100 QA items' } : {}),
   });
+}
+
+async function comparisonMonthOf(jira: JiraClient, key: string, created: string): Promise<string> {
+  const fallback = created.slice(0, 7);
+  const res = await jira.call('GET', route`/rest/api/3/issue/${key}/properties/tabibu`);
+  if (res.status >= 300) {
+    return fallback;
+  }
+  const history: unknown = field(res.body, 'value', 'history');
+  if (!Array.isArray(history)) {
+    return fallback;
+  }
+  for (const entry of history) {
+    if (field(entry, 'stage') === 'ReportSigned') {
+      const at = text(field(entry, 'at'));
+      const month = at?.slice(0, 7);
+      return month !== undefined && MONTH_PATTERN.test(month) ? month : fallback;
+    }
+  }
+  return fallback;
+}
+
+// Agreements are counted from the lab items carrying the preread-agreed
+// label, by their comparison month, not the month the case was created.
+async function countAgreedInMonth(jira: JiraClient, config: LabConfig, month: string): Promise<number | string> {
+  const jql = `project = "${config.projectKey}" AND labels = "preread-agreed"`;
+  let agreed = 0;
+  let nextPageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const res = await jira.call('POST', route`/rest/api/3/search/jql`, {
+      jql,
+      fields: ['created'],
+      maxResults: PAGE,
+      ...(nextPageToken !== undefined ? { nextPageToken } : {}),
+    });
+    if (res.status >= 300) {
+      return `Jira could not read the lab project (status ${res.status}).`;
+    }
+    const issues = field(res.body, 'issues');
+    const list = Array.isArray(issues) ? issues : [];
+    for (const issue of list) {
+      const key = text(field(issue, 'key'));
+      const created = text(field(issue, 'fields', 'created')) ?? '';
+      if (key !== undefined && (await comparisonMonthOf(jira, key, created)) === month) {
+        agreed += 1;
+      }
+    }
+    nextPageToken = text(field(res.body, 'nextPageToken'));
+    if (nextPageToken === undefined) {
+      return agreed;
+    }
+  }
+  return `There are more than ${PAGE * MAX_PAGES} agreed lab cases to count here.`;
 }
 
 export async function draftQaReview(

@@ -16,7 +16,7 @@ function Panel() {
       try {
         const res = (await invoke<GetPanelResponse>('getPanel')) as GetPanelResponse;
         if (!cancelled) {
-          setView(res.ok ? panelView(res.property, new Date()) : { kind: 'none' });
+          setView(res.ok ? panelView(res.property) : { kind: 'none' });
         }
       } catch {
         if (!cancelled) {

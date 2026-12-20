@@ -56,6 +56,26 @@ describe('seededRng', () => {
 });
 
 describe('buildScenario', () => {
+  it('puts the linked request after its case first stage for seeds 0 to 500', () => {
+    for (let seed = 0; seed <= 500; seed += 1) {
+      const steps = buildScenario(seededRng(seed), START);
+      const linked = steps.find(
+        (step) => step.event.type === 'service.requestCreated' && step.event.payload.caseRef !== null,
+      );
+      assert.ok(linked?.event.type === 'service.requestCreated', `seed ${seed}`);
+      const caseRef = linked.event.payload.caseRef as string;
+      const firstStageDelay = Math.min(
+        ...steps
+          .filter((step) => step.event.type === 'case.stageChanged' && step.event.payload.caseRef === caseRef)
+          .map((step) => step.delaySeconds),
+      );
+      assert.ok(
+        linked.delaySeconds >= firstStageDelay + 10,
+        `seed ${seed}: request at ${linked.delaySeconds}, first stage at ${firstStageDelay}`,
+      );
+    }
+  });
+
   it('gives an identical scenario for the same seed', () => {
     const first = buildScenario(seededRng(42), START);
     const second = buildScenario(seededRng(42), START);

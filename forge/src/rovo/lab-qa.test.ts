@@ -111,6 +111,47 @@ describe('listTurnaroundRisk', () => {
     assert.equal((fake.calls[0]?.body as { maxResults: number }).maxResults, 50);
   });
 
+  it('counts today in Nairobi, not UTC', async () => {
+    // 22:00 UTC is 01:00 the next day in Nairobi.
+    const now = new Date('2026-12-19T22:00:00.000Z');
+    const fake = new Fake((method, path) =>
+      method === 'POST' && path === '/rest/api/3/search/jql'
+        ? {
+            status: 200,
+            body: {
+              issues: [
+                labIssue('TLAB-31', 'Histopathology examination · case_0123456789abcdef', 'To Do', '2026-12-20'),
+              ],
+            },
+          }
+        : undefined,
+    );
+    const out = JSON.parse(await listTurnaroundRisk(fake, CFG, {}, now)) as {
+      asOf: string;
+      items: { risk: string }[];
+    };
+    assert.equal(out.asOf, '2026-12-20');
+    assert.equal(out.items[0]?.risk, 'due today');
+    assert.match(jqlOf(fake, 0), /duedate <= "2026-12-22"/);
+  });
+
+  it('says when the turnaround window is capped at fifty', async () => {
+    const fake = new Fake((method, path) =>
+      method === 'POST' && path === '/rest/api/3/search/jql'
+        ? {
+            status: 200,
+            body: {
+              issues: Array.from({ length: 50 }, (_, i) =>
+                labIssue(`TLAB-4${i}`, 'Histopathology examination · case_x', 'To Do', '2026-12-18'),
+              ),
+            },
+          }
+        : undefined,
+    );
+    const out = JSON.parse(await listTurnaroundRisk(fake, CFG, {}, NOW)) as Record<string, unknown>;
+    assert.equal(out['note'], 'showing the first 50');
+  });
+
   it('refuses a bad withinDays before any call', async () => {
     for (const withinDays of [15, -1, 1.5, 'abc']) {
       const fake = turnaroundFake();
@@ -127,17 +168,39 @@ describe('listTurnaroundRisk', () => {
   });
 });
 
-function agreementFake(agreed: number, disagreed: number, qa: unknown[]): Fake {
+function agreementFake(agreed: number, qa: unknown[]): Fake {
   return new Fake((method, path, body) => {
+    if (method === 'GET' && path.startsWith('/rest/api/3/issue/') && path.endsWith('/properties/tabibu')) {
+      return {
+        status: 200,
+        body: {
+          value: {
+            ref: 'case_0123456789abcdef',
+            type: 'lab',
+            synthetic: true,
+            lastEventAt: '2026-12-05T09:00:00.000Z',
+            history: [
+              { stage: 'PathologistRequested', at: '2026-11-20T08:00:00.000Z' },
+              { stage: 'ReportSigned', at: '2026-12-05T09:00:00.000Z' },
+            ],
+          },
+        },
+      };
+    }
     if (method !== 'POST' || path !== '/rest/api/3/search/jql') {
       return undefined;
     }
     const jql = String((body as { jql: string }).jql);
     if (jql.includes('preread-agreed')) {
-      return { status: 200, body: { total: agreed, issues: Array.from({ length: agreed }, () => ({})) } };
-    }
-    if (jql.includes('preread-disagreed')) {
-      return { status: 200, body: { total: disagreed, issues: Array.from({ length: disagreed }, () => ({})) } };
+      return {
+        status: 200,
+        body: {
+          issues: Array.from({ length: agreed }, (_, i) => ({
+            key: `TLAB-A${i}`,
+            fields: { created: '2026-11-20T08:00:00.000Z' },
+          })),
+        },
+      };
     }
     if (jql.includes('tabibu-qa')) {
       return { status: 200, body: { issues: qa } };
@@ -148,18 +211,20 @@ function agreementFake(agreed: number, disagreed: number, qa: unknown[]): Fake {
 
 describe('summariseAgreement', () => {
   it('counts agreement, rates it, and bands the QA items including Not stated', async () => {
-    const fake = agreementFake(2, 1, [
+    const fake = agreementFake(2, [
       qaIssue('TLAB-21', 'In Progress', 'High'),
       qaIssue('TLAB-22', 'Done', 'Low'),
       qaIssue('TLAB-23', 'To Do', undefined),
     ]);
     const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
+    // The agreed cases were created in November but compared in December;
+    // disagreements are the QA items, so they match the band sum.
     assert.deepEqual(out, {
       month: '2026-12',
-      compared: 3,
+      compared: 5,
       agreed: 2,
-      disagreed: 1,
-      agreementRate: 66.7,
+      disagreed: 3,
+      agreementRate: 40,
       byBand: { Low: 1, Medium: 0, High: 1, 'Not stated': 1 },
       qaItems: [
         { key: 'TLAB-21', status: 'In Progress', band: 'High' },
@@ -171,24 +236,34 @@ describe('summariseAgreement', () => {
   });
 
   it('counts every page, not a total the search does not return', async () => {
+    const agreedPage = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        key: `TLAB-A${from + i}`,
+        fields: { created: '2026-11-20T08:00:00.000Z' },
+      }));
     const fake = new Fake((method, path, body) => {
+      if (method === 'GET' && path.endsWith('/properties/tabibu')) {
+        return {
+          status: 200,
+          body: { value: { history: [{ stage: 'ReportSigned', at: '2026-12-05T09:00:00.000Z' }] } },
+        };
+      }
       if (method !== 'POST' || path !== '/rest/api/3/search/jql') return undefined;
       const req = body as { jql: string; nextPageToken?: string };
       if (req.jql.includes('preread-agreed')) {
         return req.nextPageToken === 'p2'
-          ? { status: 200, body: { total: 1, issues: Array.from({ length: 30 }, () => ({})) } }
-          : { status: 200, body: { total: 1, issues: Array.from({ length: 100 }, () => ({})), nextPageToken: 'p2' } };
+          ? { status: 200, body: { issues: agreedPage(100, 30) } }
+          : { status: 200, body: { issues: agreedPage(0, 100), nextPageToken: 'p2' } };
       }
-      if (req.jql.includes('preread-disagreed')) return { status: 200, body: { issues: [{}] } };
       return { status: 200, body: { issues: [] } };
     });
     const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
     assert.equal(out['agreed'], 130);
-    assert.equal(out['compared'], 131);
+    assert.equal(out['compared'], 130);
   });
 
-  it('defaults to the current UTC month and gives a null rate at zero compared', async () => {
-    const fake = agreementFake(0, 0, []);
+  it('defaults to the current Nairobi month and gives a null rate at zero compared', async () => {
+    const fake = agreementFake(0, []);
     const out = JSON.parse(await summariseAgreement(fake, CFG, {}, NOW)) as Record<string, unknown>;
     assert.equal(out['month'], '2026-12');
     assert.equal(out['compared'], 0);
@@ -197,9 +272,17 @@ describe('summariseAgreement', () => {
     assert.deepEqual(out['qaItems'], []);
   });
 
+  it('says when the QA search is capped at a hundred', async () => {
+    const qa = Array.from({ length: 100 }, (_, i) => qaIssue(`TLAB-Q${i}`, 'To Do', 'Low'));
+    const fake = agreementFake(0, qa);
+    const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
+    assert.equal(out['note'], 'showing the first 100 QA items');
+    assert.equal(out['disagreed'], 100);
+  });
+
   it('refuses a bad month before any call', async () => {
     for (const month of ['2026-13', '2026-1', 42]) {
-      const fake = agreementFake(0, 0, []);
+      const fake = agreementFake(0, []);
       const out = await summariseAgreement(fake, CFG, { month }, NOW);
       assert.match(out, /YYYY-MM/);
       assert.equal(fake.calls.length, 0, String(month));
@@ -207,7 +290,7 @@ describe('summariseAgreement', () => {
   });
 
   it('answers not set up and calls nothing when there is no config', async () => {
-    const fake = agreementFake(0, 0, []);
+    const fake = agreementFake(0, []);
     assert.equal(await summariseAgreement(fake, undefined, {}, NOW), 'Tabibu is not set up on this site yet.');
     assert.equal(fake.calls.length, 0);
   });

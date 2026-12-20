@@ -34,24 +34,23 @@ function validProperty(overrides: Record<string, unknown> = {}): Record<string, 
   };
 }
 
-const NOW = new Date('2026-12-18T14:00:00.000Z');
 
 describe('panelView titles', () => {
   it('gives each type its title and passes synthetic through', () => {
-    checkEqual(asItem(panelView(validProperty({ type: 'lab', synthetic: true }), NOW)).title, 'Lab case', 'lab');
-    checkEqual(asItem(panelView(validProperty({ type: 'qa', synthetic: false }), NOW)).title, 'QA review', 'qa');
+    checkEqual(asItem(panelView(validProperty({ type: 'lab', synthetic: true }))).title, 'Lab case', 'lab');
+    checkEqual(asItem(panelView(validProperty({ type: 'qa', synthetic: false }))).title, 'QA review', 'qa');
     checkEqual(
-      asItem(panelView(validProperty({ type: 'incident', synthetic: true }), NOW)).title,
+      asItem(panelView(validProperty({ type: 'incident', synthetic: true }))).title,
       'Outbreak response',
       'incident',
     );
     checkEqual(
-      asItem(panelView(validProperty({ type: 'request', synthetic: false }), NOW)).title,
+      asItem(panelView(validProperty({ type: 'request', synthetic: false }))).title,
       'Patient request',
       'request',
     );
-    checkEqual(asItem(panelView(validProperty({ synthetic: false }), NOW)).synthetic, false, 'synthetic false');
-    checkEqual(asItem(panelView(validProperty({ synthetic: true }), NOW)).synthetic, true, 'synthetic true');
+    checkEqual(asItem(panelView(validProperty({ synthetic: false }))).synthetic, false, 'synthetic false');
+    checkEqual(asItem(panelView(validProperty({ synthetic: true }))).synthetic, true, 'synthetic true');
   });
 });
 
@@ -78,7 +77,7 @@ describe('panelView timeline', () => {
       stage,
       at: `2026-12-${String(index + 1).padStart(2, '0')}T10:00:00.000Z`,
     }));
-    const view = asItem(panelView(validProperty({ history }), NOW));
+    const view = asItem(panelView(validProperty({ history })));
     checkDeepEqual(
       view.timeline.map((row) => row.label),
       expected.map(([, label]) => label),
@@ -96,7 +95,7 @@ describe('panelView timeline', () => {
       { at: '2026-12-17T11:05:00.000Z' },
       { stage: 'constructor', at: '2026-12-17T12:05:00.000Z' },
     ];
-    const view = asItem(panelView(validProperty({ history }), NOW));
+    const view = asItem(panelView(validProperty({ history })));
     checkDeepEqual(
       view.timeline.map((row) => row.label),
       ['Pathologist requested', 'Other stage', 'Other stage', 'Other stage'],
@@ -107,12 +106,12 @@ describe('panelView timeline', () => {
 
 describe('panelView dates', () => {
   it('formats UTC by hand, including single-digit days and midnight', () => {
-    const view = asItem(panelView(validProperty({ lastEventAt: '2026-01-05T00:04:00.000Z' }), NOW));
+    const view = asItem(panelView(validProperty({ lastEventAt: '2026-01-05T00:04:00.000Z' })));
     checkEqual(view.updated, '5 Jan 2026, 00:04 UTC', 'updated');
     const other = asItem(
-      panelView(validProperty({ lastEventAt: '2026-12-18T13:27:45.000Z' }), new Date('2030-01-01T00:00:00.000Z')),
+      panelView(validProperty({ lastEventAt: '2026-12-18T13:27:45.000Z' })),
     );
-    checkEqual(other.updated, '18 Dec 2026, 13:27 UTC', 'updated ignores now');
+    checkEqual(other.updated, '18 Dec 2026, 13:27 UTC', 'updated');
   });
 });
 
@@ -130,7 +129,7 @@ describe('panelView malformed properties', () => {
       validProperty({ lastEventAt: 'not-a-date' }),
     ];
     for (const [index, property] of cases.entries()) {
-      checkEqual(panelView(property, NOW).kind, 'none', `case ${index}`);
+      checkEqual(panelView(property).kind, 'none', `case ${index}`);
     }
   });
 });
@@ -153,7 +152,7 @@ describe('panelView confidentiality', () => {
       stage,
       at: `2026-12-${String(index + 1).padStart(2, '0')}T10:00:00.000Z`,
     }));
-    const view = asItem(panelView(validProperty({ ref, history }), NOW));
+    const view = asItem(panelView(validProperty({ ref, history })));
     checkEqual(view.timeline.length, stages.length, 'timeline length');
     const json = JSON.stringify(view);
     check(!json.includes(ref), 'ref leaked');
