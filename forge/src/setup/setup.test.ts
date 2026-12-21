@@ -250,6 +250,13 @@ describe('setUp', () => {
     }
   });
 
+  it('stores the id of the lab issue type it chose when TLAB has no Task', async () => {
+    const fake = new FakeJira();
+    fake.issueTypes['TLAB'] = [{ id: '10042', name: 'Story', subtask: false }];
+    const result = await setUp(fake, LEAD);
+    assert.deepEqual(result.lab, { projectKey: 'TLAB', issueTypeId: '10042' });
+  });
+
   it('prefers Task for the outbreak issue type when present', async () => {
     const fake = new FakeJira();
     fake.issueTypes['TOUT'] = [

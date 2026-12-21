@@ -143,16 +143,16 @@ async function issueTypesFor(jira: JiraClient, projectKey: string): Promise<Issu
   return parseIssueTypes(body, `get issue types for ${projectKey}`);
 }
 
-function issueTypeFor(types: readonly IssueTypeInfo[], projectKey: string): string {
+function issueTypeFor(types: readonly IssueTypeInfo[], projectKey: string): IssueTypeInfo {
   const task = types.find((type) => type.name === 'Task');
   if (task) {
-    return task.name;
+    return task;
   }
   const first = types.find((type) => !type.subtask);
   if (!first) {
     throw new Error(`${projectKey} has no issue type`);
   }
-  return first.name;
+  return first;
 }
 
 async function serviceDeskIdFor(jira: JiraClient): Promise<string> {
@@ -339,7 +339,7 @@ export async function setUp(
     await ensureProject(jira, spec, leadAccountId, created, reused);
   }
   const labTypes = await issueTypesFor(jira, 'TLAB');
-  issueTypeFor(labTypes, 'TLAB');
+  const labType = issueTypeFor(labTypes, 'TLAB');
   const outbreakTypes = await issueTypesFor(jira, 'TOUT');
   const subtask = outbreakTypes.find((type) => type.subtask);
   if (!subtask) {
@@ -353,10 +353,10 @@ export async function setUp(
   const requestTypeIds = await ensureRequestTypes(jira, serviceDeskId, existingTypes, log);
   const requestTypeId = fallbackRequestTypeId(nativeTypes);
   return {
-    lab: { projectKey: 'TLAB' },
+    lab: { projectKey: 'TLAB', ...(labType.id !== undefined ? { issueTypeId: labType.id } : {}) },
     outbreak: {
       projectKey: 'TOUT',
-      issueType: issueTypeFor(outbreakTypes, 'TOUT'),
+      issueType: issueTypeFor(outbreakTypes, 'TOUT').name,
       subtaskType: subtask.name,
     },
     services: {

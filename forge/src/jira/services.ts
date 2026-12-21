@@ -259,18 +259,82 @@ async function moveToCategory(jira: JiraClient, issue: FoundIssue, target: Statu
   });
 }
 
-// Read before writing, so a healthy request costs a read only on a retry.
-async function ensureServiceLabel(jira: JiraClient, key: string): Promise<void> {
-  const body = await callOk(jira, 'GET', route`/rest/api/3/issue/${key}?fields=labels`, 'read labels');
+function linkedToLab(body: unknown, labKey: string): boolean {
+  const fields: unknown = isRecord(body) ? body['fields'] : undefined;
+  const links: unknown = isRecord(fields) ? fields['issuelinks'] : undefined;
+  if (!Array.isArray(links)) {
+    return false;
+  }
+  return links.some((entry) => {
+    if (!isRecord(entry)) {
+      return false;
+    }
+    const inward: unknown = entry['inwardIssue'];
+    const outward: unknown = entry['outwardIssue'];
+    return (
+      (isRecord(inward) && inward['key'] === labKey) || (isRecord(outward) && outward['key'] === labKey)
+    );
+  });
+}
+
+/**
+ * Everything after indexing, safe to run again: the request is indexed
+ * before these steps, so a failure among them leaves a retry to find the
+ * index entry and finish here. Read before writing, so a complete request
+ * costs reads only.
+ */
+async function finishRequest(
+  jira: JiraClient,
+  labs: IssueIndex,
+  cfg: ServicesConfig,
+  key: string,
+  e: Envelope<'service.requestCreated'>,
+): Promise<void> {
+  const payload = e.payload;
+  if ((await readProperty(jira, key)) === undefined) {
+    const property: TabibuProperty = {
+      ref: payload.requestRef,
+      type: 'request',
+      synthetic: e.synthetic,
+      lastEventAt: e.occurredAt,
+      history: [],
+    };
+    await putProperty(jira, key, property);
+  }
+  const body = await callOk(
+    jira,
+    'GET',
+    route`/rest/api/3/issue/${key}?fields=priority,labels,issuelinks`,
+    'read request labels',
+  );
   const fields: unknown = isRecord(body) ? body['fields'] : undefined;
   const labels: unknown = isRecord(fields) ? fields['labels'] : undefined;
-  if (!Array.isArray(labels)) {
+  if (labels !== undefined && !Array.isArray(labels)) {
     throw new Error('read labels: malformed labels response');
   }
-  if (!labels.includes('tabibu-service')) {
+  const present = new Set(
+    (Array.isArray(labels) ? labels : []).filter((label): label is string => typeof label === 'string'),
+  );
+  const wanted = ['tabibu', 'tabibu-service', ...(e.synthetic ? ['tabibu-demo'] : [])];
+  const missing = wanted.filter((label) => !present.has(label));
+  if (missing.length > 0) {
     await callOk(jira, 'PUT', route`/rest/api/3/issue/${key}`, 'label service request', {
-      update: { labels: [{ add: 'tabibu-service' }] },
+      update: { labels: missing.map((label) => ({ add: label })) },
     });
+  }
+  const priority: unknown = isRecord(fields) && isRecord(fields['priority']) ? fields['priority']['name'] : undefined;
+  if (priority !== 'Medium') {
+    await setPriority(jira, key, 'Medium');
+  }
+  if (payload.caseRef !== null) {
+    const labKey = await labs.get(payload.caseRef, 'lab');
+    if (labKey !== undefined && labKey.length > 0 && !linkedToLab(body, labKey)) {
+      await callOk(jira, 'POST', route`/rest/api/3/issueLink`, 'link request to lab item', {
+        type: { name: 'Relates' },
+        inwardIssue: { key },
+        outwardIssue: { key: labKey },
+      });
+    }
   }
 }
 
@@ -301,9 +365,8 @@ export async function applyRequestCreated(
   const payload = e.payload;
   const existing = await findRequestByIndex(jira, requests, cfg, payload.requestRef);
   if (existing) {
-    // A retry finishes a partial first attempt: without the label, triage
-    // cannot see that the request is Tabibu's.
-    await ensureServiceLabel(jira, existing.key);
+    // A retry finishes a partial first attempt whole, not only its label.
+    await finishRequest(jira, labs, cfg, existing.key, e);
     return 'exists';
   }
   const mappedId = cfg.requestTypeIds?.[payload.category];
@@ -327,34 +390,7 @@ export async function applyRequestCreated(
   const created = ok(createdRes, 'create service request').body;
   const key = createdIssueKey(created, 'create service request');
   await requests.set(payload.requestRef, 'request', key);
-  const property: TabibuProperty = {
-    ref: payload.requestRef,
-    type: 'request',
-    synthetic: e.synthetic,
-    lastEventAt: e.occurredAt,
-    history: [],
-  };
-  await putProperty(jira, key, property);
-  await setPriority(jira, key, 'Medium');
-  await callOk(jira, 'PUT', route`/rest/api/3/issue/${key}`, 'label service request', {
-    update: {
-      labels: [
-        { add: 'tabibu' },
-        { add: 'tabibu-service' },
-        ...(e.synthetic ? [{ add: 'tabibu-demo' }] : []),
-      ],
-    },
-  });
-  if (payload.caseRef !== null) {
-    const labKey = await labs.get(payload.caseRef, 'lab');
-    if (labKey !== undefined && labKey.length > 0) {
-      await callOk(jira, 'POST', route`/rest/api/3/issueLink`, 'link request to lab item', {
-        type: { name: 'Relates' },
-        inwardIssue: { key },
-        outwardIssue: { key: labKey },
-      });
-    }
-  }
+  await finishRequest(jira, labs, cfg, key, e);
   return 'created';
 }
 

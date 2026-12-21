@@ -522,6 +522,15 @@ describe('applyCaseStage', () => {
     assertBodiesCarryOnlyNamed(fake, stageForbidden(e));
   });
 
+  it('creates the lab item by the configured issue type id when the config carries one', async () => {
+    const fake = new FakeJira();
+    const e = stageEvent();
+    assert.equal(await applyCaseStage(fake, new FakeIndex(), { ...CFG, issueTypeId: '10042' }, e), 'created');
+    const create = fake.calls.find((call) => call.method === 'POST' && call.path === '/rest/api/3/issue');
+    assert.ok(create);
+    assert.deepEqual(fieldsOf(create)['issuetype'], { id: '10042' });
+  });
+
   it('sets Medium priority on a routine lab create, after the create', async () => {
     const fake = new FakeJira();
     const e = stageEvent({ payload: { priority: 'Routine' } });
@@ -791,6 +800,16 @@ describe('applyCaseStage', () => {
 });
 
 describe('applyPrereadCompared', () => {
+  it('creates the QA item by the configured issue type id when the config carries one', async () => {
+    const fake = new FakeJira();
+    fake.seedLab(CASE_REF, { statusCategory: 'done' });
+    const e = prereadEvent(false, 'High');
+    assert.equal(await applyPrereadCompared(fake, new FakeIndex(), { ...CFG, issueTypeId: '10042' }, e), 'qa-opened');
+    const create = fake.calls.find((call) => call.method === 'POST' && call.path === '/rest/api/3/issue');
+    assert.ok(create);
+    assert.deepEqual(fieldsOf(create)['issuetype'], { id: '10042' });
+  });
+
   it('opens one linked QA item on disagreement, and a repeat creates nothing more', async () => {
     const fake = new FakeJira();
     const lab = fake.seedLab(CASE_REF, { statusCategory: 'done' });

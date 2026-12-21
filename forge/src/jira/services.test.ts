@@ -21,6 +21,8 @@ interface StoredIssue {
   statusCategory: string;
   property: Record<string, unknown> | undefined;
   labels: string[];
+  priority: string | undefined;
+  links: string[];
 }
 
 interface FakeTransition {
@@ -55,6 +57,7 @@ class FakeJira implements JiraClient {
   ];
   failPriorityWith400 = false;
   failNextLabelPut = false;
+  failNextPropertyPut = false;
   createFailures: { status: number }[] = [];
   private seq = 100;
 
@@ -75,6 +78,8 @@ class FakeJira implements JiraClient {
         history: [],
       },
       labels: ['tabibu'],
+      priority: undefined,
+      links: [],
     };
     this.issues.push(issue);
     return issue;
@@ -91,6 +96,14 @@ class FakeJira implements JiraClient {
       return this.createServiceRequest(body);
     }
     if (method === 'POST' && target === '/rest/api/3/issueLink') {
+      if (isRecord(body)) {
+        const inward = isRecord(body['inwardIssue']) ? body['inwardIssue']['key'] : undefined;
+        const outward = isRecord(body['outwardIssue']) ? body['outwardIssue']['key'] : undefined;
+        const inwardIssue = typeof inward === 'string' ? this.issues.find((i) => i.key === inward) : undefined;
+        const outwardIssue = typeof outward === 'string' ? this.issues.find((i) => i.key === outward) : undefined;
+        if (inwardIssue && typeof outward === 'string') inwardIssue.links.push(outward);
+        if (outwardIssue && typeof inward === 'string') outwardIssue.links.push(inward);
+      }
       return { status: 201, body: {} };
     }
     const indexedPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=status$/.exec(target);
@@ -108,6 +121,10 @@ class FakeJira implements JiraClient {
     if (propertyPath) {
       const issue = this.mustIssue(propertyPath[1]);
       if (method === 'PUT') {
+        if (this.failNextPropertyPut) {
+          this.failNextPropertyPut = false;
+          return { status: 500, body: { errorMessages: ['property failed'] } };
+        }
         issue.property = cloneRecord(body);
         return { status: 200, body: {} };
       }
@@ -133,6 +150,21 @@ class FakeJira implements JiraClient {
       }
       return { status: 204, body: null };
     }
+    const finishReadPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=priority,labels,issuelinks$/.exec(target);
+    if (finishReadPath && method === 'GET') {
+      const issue = this.mustIssue(finishReadPath[1]);
+      return {
+        status: 200,
+        body: {
+          key: issue.key,
+          fields: {
+            ...(issue.priority !== undefined ? { priority: { name: issue.priority } } : {}),
+            labels: [...issue.labels],
+            issuelinks: issue.links.map((key) => ({ outwardIssue: { key } })),
+          },
+        },
+      };
+    }
     const labelsPath = /^\/rest\/api\/3\/issue\/([^/]+)\?fields=labels$/.exec(target);
     if (labelsPath && method === 'GET') {
       const issue = this.mustIssue(labelsPath[1]);
@@ -143,6 +175,14 @@ class FakeJira implements JiraClient {
       const issue = this.mustIssue(issuePath[1]);
       if (this.failPriorityWith400 && isRecord(body) && isRecord(body['fields']) && 'priority' in body['fields']) {
         return { status: 400, body: { errorMessages: ['no such priority'] } };
+      }
+      if (
+        isRecord(body) &&
+        isRecord(body['fields']) &&
+        isRecord(body['fields']['priority']) &&
+        typeof body['fields']['priority']['name'] === 'string'
+      ) {
+        issue.priority = body['fields']['priority']['name'] as string;
       }
       if (isRecord(body) && isRecord(body['update']) && Array.isArray(body['update']['labels'])) {
         if (this.failNextLabelPut) {
@@ -191,7 +231,7 @@ class FakeJira implements JiraClient {
     }
     this.seq += 1;
     const key = `SD-${this.seq}`;
-    this.issues.push({ key, statusCategory: 'new', property: undefined, labels: [] });
+    this.issues.push({ key, statusCategory: 'new', property: undefined, labels: [], priority: undefined, links: [] });
     return { status: 201, body: { id: String(this.seq), issueId: String(this.seq), issueKey: key } };
   }
 }
@@ -359,7 +399,9 @@ describe('applyRequestCreated', () => {
       [
         'POST /rest/api/3/search/jql',
         'POST /rest/servicedeskapi/request',
+        'GET /rest/api/3/issue/SD-101/properties/tabibu',
         'PUT /rest/api/3/issue/SD-101/properties/tabibu',
+        'GET /rest/api/3/issue/SD-101?fields=priority,labels,issuelinks',
         'PUT /rest/api/3/issue/SD-101',
         'PUT /rest/api/3/issue/SD-101',
         'POST /rest/api/3/issueLink',
@@ -377,18 +419,18 @@ describe('applyRequestCreated', () => {
         description: templateFor('ResultLate').text,
       },
     });
-    assert.deepEqual(bodyRecord(fake.calls[2] as RecordedCall), {
+    assert.deepEqual(bodyRecord(fake.calls[3] as RecordedCall), {
       ref: REQUEST_REF,
       type: 'request',
       synthetic: true,
       lastEventAt: e.occurredAt,
       history: [],
     });
-    assert.deepEqual(bodyRecord(fake.calls[3] as RecordedCall), { fields: { priority: { name: 'Medium' } } });
-    assert.deepEqual(bodyRecord(fake.calls[4] as RecordedCall), {
+    assert.deepEqual(bodyRecord(fake.calls[5] as RecordedCall), {
       update: { labels: [{ add: 'tabibu' }, { add: 'tabibu-service' }, { add: 'tabibu-demo' }] },
     });
-    assert.deepEqual(bodyRecord(fake.calls[5] as RecordedCall), {
+    assert.deepEqual(bodyRecord(fake.calls[6] as RecordedCall), { fields: { priority: { name: 'Medium' } } });
+    assert.deepEqual(bodyRecord(fake.calls[7] as RecordedCall), {
       type: { name: 'Relates' },
       inwardIssue: { key: 'SD-101' },
       outwardIssue: { key: 'LAB-1' },
@@ -523,7 +565,11 @@ describe('applyRequestCreated', () => {
     assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
     assert.deepEqual(
       fake.calls.slice(before).map((call) => `${call.method} ${call.path}`),
-      ['GET /rest/api/3/issue/SD-101?fields=status', 'GET /rest/api/3/issue/SD-101?fields=labels'],
+      [
+        'GET /rest/api/3/issue/SD-101?fields=status',
+        'GET /rest/api/3/issue/SD-101/properties/tabibu',
+        'GET /rest/api/3/issue/SD-101?fields=priority,labels,issuelinks',
+      ],
     );
     assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
     assertBodyHygiene(fake, e);
@@ -546,6 +592,59 @@ describe('applyRequestCreated', () => {
     assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
     assert.ok(stored.labels.includes('tabibu-service'));
     assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
+  });
+
+  it('a retry after the property PUT failed completes the request whole, with one link', async () => {
+    const fake = new FakeJira();
+    const requests = new FakeRequestIndex();
+    const labs = new FakeLabIndex([[CASE_REF, 'LAB-1']]);
+    const e = requestEvent();
+    fake.failNextPropertyPut = true;
+    const error = await captureError(async () => {
+      await applyRequestCreated(fake, requests, labs, CFG, e);
+    });
+    assert.match(error.message, /status 500/);
+    const stored = fake.issues[0];
+    assert.ok(stored);
+    assert.equal(stored.property, undefined);
+    assert.equal(await requests.get(REQUEST_REF, 'request'), stored.key);
+
+    assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
+    assert.deepEqual(stored.property, {
+      ref: REQUEST_REF,
+      type: 'request',
+      synthetic: true,
+      lastEventAt: e.occurredAt,
+      history: [],
+    });
+    assert.ok(stored.labels.includes('tabibu'));
+    assert.ok(stored.labels.includes('tabibu-service'));
+    assert.equal(stored.priority, 'Medium');
+    assert.deepEqual(stored.links, ['LAB-1']);
+    assert.equal(fake.calls.filter((call) => call.path === '/rest/servicedeskapi/request').length, 1);
+    assert.equal(fake.calls.filter((call) => call.path === '/rest/api/3/issueLink').length, 1);
+
+    // One more retry: still exactly one link, and no writes at all.
+    const before = fake.calls.length;
+    assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
+    assert.deepEqual(stored.links, ['LAB-1']);
+    assert.ok(fake.calls.slice(before).every((call) => call.method === 'GET'));
+  });
+
+  it('a retry of a complete request makes reads only', async () => {
+    const fake = new FakeJira();
+    const requests = new FakeRequestIndex();
+    const labs = new FakeLabIndex([[CASE_REF, 'LAB-1']]);
+    const e = requestEvent();
+    assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'created');
+    const before = fake.calls.length;
+    assert.equal(await applyRequestCreated(fake, requests, labs, CFG, e), 'exists');
+    const retryCalls = fake.calls.slice(before);
+    assert.ok(retryCalls.length > 0);
+    assert.ok(
+      retryCalls.every((call) => call.method === 'GET'),
+      retryCalls.map((call) => `${call.method} ${call.path}`).join(', '),
+    );
   });
 
   it('refuses text differing from every template by one character, leaking nothing', async () => {

@@ -264,6 +264,12 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   answers 503 with its claim released, and the sender's retry applies it afterwards. The
   write-back's four Jira reads return Forge's `InvocationError` on a 429 or 5xx, as the send
   already did, so a throttled read no longer loses the tick.
+- **Set up keeps the issue type it chose, and a retried request comes out whole.** When the lab
+  project has no Task type, Set up chose another and then discarded it, so every create failed;
+  the lab config now stores the chosen type's id, and both creates use it, with Task as the
+  fallback for sites set up before. A request is indexed before its property, labels, priority
+  and lab link are written, so a retry now finishes each one that is missing, reading first and
+  linking the lab item only once.
 
 ## 2. Business justification
 

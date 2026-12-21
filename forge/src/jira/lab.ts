@@ -3,6 +3,8 @@ import { ok, route, type JiraClient, type Route } from './client';
 
 export interface LabConfig {
   projectKey: string;
+  /** The issue type Set up chose for the lab project, when it has no Task. Sites set up before this carry none. */
+  issueTypeId?: string;
 }
 
 // Jira's search index lags the writes it indexes, so the key is remembered here at create time.
@@ -387,7 +389,7 @@ export async function applyCaseStage(
   if (!found) {
     const fields: Record<string, unknown> = {
       project: { key: cfg.projectKey },
-      issuetype: { name: 'Task' },
+      issuetype: cfg.issueTypeId ? { id: cfg.issueTypeId } : { name: 'Task' },
       summary: `${payload.test.name} · ${payload.caseRef}`,
       labels: [
         'tabibu',
@@ -468,7 +470,7 @@ export async function applyPrereadCompared(
   const created = await callOk(jira, 'POST', route`/rest/api/3/issue`, 'create QA item', {
     fields: {
       project: { key: cfg.projectKey },
-      issuetype: { name: 'Task' },
+      issuetype: cfg.issueTypeId ? { id: cfg.issueTypeId } : { name: 'Task' },
       summary: `QA review · ${payload.caseRef}`,
       labels: ['tabibu', 'tabibu-qa', ...(e.synthetic ? ['tabibu-demo'] : [])],
       description: paragraphAdf(
