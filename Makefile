@@ -49,9 +49,10 @@ spell:
 		    "forge/manifest.yml" "forge/src/**/*.{ts,tsx}"
 
 # The Forge app's gates; the CLI comes from forge/package.json, so every machine runs one version.
+# The runtime tree must audit clean; the dev tree sits under the Forge CLI's shrinkwrap.
 forge-check:
 		@if [ ! -d forge ]; then echo "No forge/ yet."; else \
-		  cd forge && npm ci --silent && npm run lint && npm run typecheck && npm test && ./node_modules/.bin/forge lint; fi
+		  cd forge && npm ci --silent && npm audit --omit=dev && npm run lint && npm run typecheck && npm test && ./node_modules/.bin/forge lint; fi
 
 # Same allow-list and skip list as .github/workflows/license_check.yaml; change both together.
 licenses:
