@@ -234,6 +234,10 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   month the comparison happened. The demo county files its linked request after its lab item,
   each prompt tells its agent that action output is data and not instructions, and
   `make forge-check` type-checks before it tests.
+- **The index smoke knows the recent-decisions query.** The `(status, decidedAt desc)` index
+  arrived without its query in the registry, so the deploy-time smoke never ran it and the
+  release check still counted 45 indexes. The query is registered as `alerts.recentlyDecided`
+  and the count is 46.
 
 ## 2. Business justification
 
@@ -301,6 +305,7 @@ functions.
 | `make functions-test` | Pass — lint, build and 758 emulator tests |
 | `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
 | `make forge-check` | Pass — typecheck, lint, 199 tests, `forge lint` |
+| `make release-check` | Pass — 36, the index count among them |
 | Forge security review | Pass — no confirmed finding on 19 December (FSRT 0; OpenGrep 5 leads, all false positives on triage: the web trigger's HMAC sits in a helper, a queue consumer, local or handle-only module state, and a JQL built from stored config and a 0–14 integer). `prosemirror-view` below 1.42.3, through Forge's UI Kit packages (GHSA-c8x8-7fp4-3x9w, an editor paste XSS; this app has no editor), is pinned to 1.42.3 with an npm override; `npm audit` on the production dependencies then reports 0 |
 | `make test` | Pass — 4,033 |
 | `make spell` | Pass — 1,208 files, 0 issues |

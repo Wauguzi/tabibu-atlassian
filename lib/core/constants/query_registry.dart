@@ -151,4 +151,10 @@ const queryRegistry = <QuerySpec>[
     filters: ['status =='],
     orderBy: ['draftedAt ASC'],
   ),
+  QuerySpec(
+    id: 'alerts.recentlyDecided',
+    collection: 'alerts',
+    filters: ['status in'],
+    orderBy: ['decidedAt DESC'],
+  ),
 ];
