@@ -270,6 +270,11 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   fallback for sites set up before. A request is indexed before its property, labels, priority
   and lab link are written, so a retry now finishes each one that is missing, reading first and
   linking the lab item only once.
+- **The agreement rate counts every disagreement, by Nairobi month.** The QA search stopped at
+  100 while agreements walked every page, so a busy month overstated the rate. Both sides now
+  walk every page; the answer still lists the first 100 QA items and says when a count reaches
+  its page limit. A signing's month is its Nairobi date, so a signing at 22:00 UTC on 31
+  December counts in January.
 
 ## 2. Business justification
 

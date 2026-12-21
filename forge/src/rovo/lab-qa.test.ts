@@ -273,11 +273,87 @@ describe('summariseAgreement', () => {
   });
 
   it('says when the QA search is capped at a hundred', async () => {
-    const qa = Array.from({ length: 100 }, (_, i) => qaIssue(`TLAB-Q${i}`, 'To Do', 'Low'));
+    const qa = Array.from({ length: 101 }, (_, i) => qaIssue(`TLAB-Q${i}`, 'To Do', 'Low'));
     const fake = agreementFake(0, qa);
     const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
     assert.equal(out['note'], 'showing the first 100 QA items');
-    assert.equal(out['disagreed'], 100);
+    assert.equal(out['disagreed'], 101);
+    assert.equal((out['qaItems'] as unknown[]).length, 100);
+  });
+
+  it('counts disagreements past the first hundred, over every QA page', async () => {
+    const qaPage = (from: number, bands: string[]) =>
+      bands.map((band, i) => qaIssue(`TLAB-Q${from + i}`, 'To Do', band));
+    const fake = new Fake((method, path, body) => {
+      if (method === 'GET' && path.endsWith('/properties/tabibu')) {
+        return { status: 200, body: { value: { history: [{ stage: 'ReportSigned', at: '2026-12-05T09:00:00.000Z' }] } } };
+      }
+      if (method !== 'POST' || path !== '/rest/api/3/search/jql') return undefined;
+      const req = body as { jql: string; nextPageToken?: string };
+      if (req.jql.includes('preread-agreed')) {
+        return {
+          status: 200,
+          body: {
+            issues: Array.from({ length: 100 }, (_, i) => ({
+              key: `TLAB-A${i}`,
+              fields: { created: '2026-11-20T08:00:00.000Z' },
+            })),
+          },
+        };
+      }
+      if (req.jql.includes('tabibu-qa')) {
+        return req.nextPageToken === 'q2'
+          ? { status: 200, body: { issues: qaPage(100, [...Array(50).fill('Medium'), ...Array(50).fill('High')]) } }
+          : { status: 200, body: { issues: qaPage(0, Array(100).fill('Low')), nextPageToken: 'q2' } };
+      }
+      return undefined;
+    });
+    const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
+    assert.equal(out['agreed'], 100);
+    assert.equal(out['disagreed'], 200);
+    assert.equal(out['compared'], 300);
+    assert.equal(out['agreementRate'], 33.3);
+    assert.deepEqual(out['byBand'], { Low: 100, Medium: 50, High: 50, 'Not stated': 0 });
+    assert.equal((out['qaItems'] as unknown[]).length, 100);
+    assert.equal(out['note'], 'showing the first 100 QA items');
+  });
+
+  it('counts a signing near midnight in its Nairobi month, not its UTC month', async () => {
+    const cases: [string, string][] = [
+      ['2026-12-31T22:00:00.000Z', '2027-01'],
+      ['2026-12-31T20:59:59.000Z', '2026-12'],
+    ];
+    for (const [signedAt, month] of cases) {
+      const fake = new Fake((method, path, body) => {
+        if (method === 'GET' && path.endsWith('/properties/tabibu')) {
+          return { status: 200, body: { value: { history: [{ stage: 'ReportSigned', at: signedAt }] } } };
+        }
+        if (method !== 'POST' || path !== '/rest/api/3/search/jql') return undefined;
+        const jql = String((body as { jql: string }).jql);
+        if (jql.includes('preread-agreed')) {
+          return { status: 200, body: { issues: [{ key: 'TLAB-A0', fields: { created: '2026-11-20T08:00:00.000Z' } }] } };
+        }
+        return { status: 200, body: { issues: [] } };
+      });
+      const out = JSON.parse(await summariseAgreement(fake, CFG, { month }, NOW)) as Record<string, unknown>;
+      assert.equal(out['agreed'], 1, `${signedAt} counts in ${month}`);
+    }
+  });
+
+  it('counts by the Nairobi month of created when no signing time is stored', async () => {
+    const fake = new Fake((method, path, body) => {
+      if (method === 'GET' && path.endsWith('/properties/tabibu')) {
+        return { status: 404, body: {} };
+      }
+      if (method !== 'POST' || path !== '/rest/api/3/search/jql') return undefined;
+      const jql = String((body as { jql: string }).jql);
+      if (jql.includes('preread-agreed')) {
+        return { status: 200, body: { issues: [{ key: 'TLAB-A0', fields: { created: '2026-12-31T22:00:00.000Z' } }] } };
+      }
+      return { status: 200, body: { issues: [] } };
+    });
+    const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2027-01' }, NOW)) as Record<string, unknown>;
+    assert.equal(out['agreed'], 1);
   });
 
   it('refuses a bad month before any call', async () => {

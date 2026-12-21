@@ -170,18 +170,37 @@ export async function summariseAgreement(
   const range = monthRange(month);
   // Both sides count by the month the comparison happened: disagreements
   // are the QA items (created at the comparison), agreements carry the
-  // comparison time in their property history.
-  const qaResult = await searchLab(
-    jira,
-    `project = "${config.projectKey}" AND labels = "tabibu-qa" AND created >= "${range.from}" AND created < "${range.to}" ORDER BY created ASC`,
-    ['summary', 'status', 'description', 'created'],
-    100,
-  );
-  if (typeof qaResult === 'string') {
-    return qaResult;
+  // comparison time in their property history. Both sides walk every page:
+  // the list in the answer stops at 100 items, the counts do not.
+  const qaJql =
+    `project = "${config.projectKey}" AND labels = "tabibu-qa" AND created >= "${range.from}" AND created < "${range.to}" ORDER BY created ASC`;
+  const qaIssues: unknown[] = [];
+  let qaNextPageToken: string | undefined;
+  let qaCapped = false;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const res = await jira.call('POST', route`/rest/api/3/search/jql`, {
+      jql: qaJql,
+      fields: ['summary', 'status', 'description', 'created'],
+      maxResults: PAGE,
+      ...(qaNextPageToken !== undefined ? { nextPageToken: qaNextPageToken } : {}),
+    });
+    if (res.status >= 300) {
+      return `Jira could not read the lab project (status ${res.status}).`;
+    }
+    const list = field(res.body, 'issues');
+    if (Array.isArray(list)) {
+      qaIssues.push(...list);
+    }
+    qaNextPageToken = text(field(res.body, 'nextPageToken'));
+    if (qaNextPageToken === undefined) {
+      break;
+    }
+    if (page === MAX_PAGES - 1) {
+      qaCapped = true;
+    }
   }
   const byBand: Record<Band, number> = { Low: 0, Medium: 0, High: 0, 'Not stated': 0 };
-  const qaItems = qaResult.issues.map((issue: unknown) => {
+  const allQaItems = qaIssues.map((issue: unknown) => {
     const band = bandOf(field(issue, 'fields', 'description'));
     byBand[band] += 1;
     return {
@@ -190,10 +209,22 @@ export async function summariseAgreement(
       band,
     };
   });
-  const disagreed = qaItems.length;
-  const agreed = await countAgreedInMonth(jira, config, month);
-  if (typeof agreed === 'string') {
-    return agreed;
+  const qaItems = allQaItems.slice(0, PAGE);
+  const disagreed = qaIssues.length;
+  const agreedResult = await countAgreedInMonth(jira, config, month);
+  if (typeof agreedResult === 'string') {
+    return agreedResult;
+  }
+  const agreed = agreedResult.count;
+  const notes: string[] = [];
+  if (disagreed > qaItems.length) {
+    notes.push(`showing the first ${PAGE} QA items`);
+  }
+  if (qaCapped) {
+    notes.push(`disagreement count stops at ${PAGE * MAX_PAGES} QA items`);
+  }
+  if (agreedResult.capped) {
+    notes.push(`agreement count stops at ${PAGE * MAX_PAGES} lab cases`);
   }
   const compared = agreed + disagreed;
   return JSON.stringify({
@@ -204,12 +235,17 @@ export async function summariseAgreement(
     agreementRate: compared === 0 ? null : Math.round((agreed / compared) * 1000) / 10,
     byBand,
     qaItems,
-    ...(qaItems.length === 100 ? { note: 'showing the first 100 QA items' } : {}),
+    ...(notes.length > 0 ? { note: notes.join('; ') } : {}),
   });
 }
 
+function nairobiMonthOf(iso: string): string | undefined {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? undefined : nairobiDate.format(new Date(ms)).slice(0, 7);
+}
+
 async function comparisonMonthOf(jira: JiraClient, key: string, created: string): Promise<string> {
-  const fallback = created.slice(0, 7);
+  const fallback = nairobiMonthOf(created) ?? created.slice(0, 7);
   const res = await jira.call('GET', route`/rest/api/3/issue/${key}/properties/tabibu`);
   if (res.status >= 300) {
     return fallback;
@@ -221,7 +257,7 @@ async function comparisonMonthOf(jira: JiraClient, key: string, created: string)
   for (const entry of history) {
     if (field(entry, 'stage') === 'ReportSigned') {
       const at = text(field(entry, 'at'));
-      const month = at?.slice(0, 7);
+      const month = at !== undefined ? nairobiMonthOf(at) : undefined;
       return month !== undefined && MONTH_PATTERN.test(month) ? month : fallback;
     }
   }
@@ -230,7 +266,12 @@ async function comparisonMonthOf(jira: JiraClient, key: string, created: string)
 
 // Agreements are counted from the lab items carrying the preread-agreed
 // label, by their comparison month, not the month the case was created.
-async function countAgreedInMonth(jira: JiraClient, config: LabConfig, month: string): Promise<number | string> {
+// `capped` means the page walk ran out before the results did.
+async function countAgreedInMonth(
+  jira: JiraClient,
+  config: LabConfig,
+  month: string,
+): Promise<{ count: number; capped: boolean } | string> {
   const jql = `project = "${config.projectKey}" AND labels = "preread-agreed"`;
   let agreed = 0;
   let nextPageToken: string | undefined;
@@ -255,10 +296,10 @@ async function countAgreedInMonth(jira: JiraClient, config: LabConfig, month: st
     }
     nextPageToken = text(field(res.body, 'nextPageToken'));
     if (nextPageToken === undefined) {
-      return agreed;
+      return { count: agreed, capped: false };
     }
   }
-  return `There are more than ${PAGE * MAX_PAGES} agreed lab cases to count here.`;
+  return { count: agreed, capped: true };
 }
 
 export async function draftQaReview(
