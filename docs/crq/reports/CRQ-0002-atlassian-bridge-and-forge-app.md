@@ -6,10 +6,10 @@
 | Title | The Atlassian bridge, the Forge app and the Outbreak coordinator |
 | Requested by | Theo — CTO |
 | Date raised | 2026-11-29 |
-| Date implemented | In progress, from 2026-12-18 |
+| Date implemented | 2026-12-21 |
 | Priority | P2 High — see [`mobile_workflow.md` §7](../../workflow/reports/mobile_workflow.md#7-escalation--severity) |
 | Change type | Normal |
-| Commit(s) / PR | `feat/atlassian-bridge`, in batches; this record grows with each |
+| Commit(s) / PR | PR #15 from `feat/atlassian-bridge`, merged to `main` in `96383f6` |
 
 ## 1. Description of change
 
@@ -360,6 +360,8 @@ functions.
 | Pre-review pass | Three slices walked against the catalogue; findings fixed in m30 to m36 |
 | Greptile, round 1 | Ten findings (seven P1, three P2), fixed in m37 to m41; the catalogue gained four classes |
 | Greptile, round 2 | 4/5, one P1: a capped count still gave a rate. Fixed; the catalogue's class 9 gained a line |
+| Greptile, round 3 | 5/5; merged on 21 December |
+| Deployed | 21 December, after the last fix: the functions to the Firebase project, and the Forge app to development and production; `forge lint` clean on both |
 | Certification | Certified on the paired demo site: the seventeen stories of UAT-ITR-0002 pass live, 19 and 20 December |
 
 ## 8. Approval
@@ -367,7 +369,7 @@ functions.
 | Role | Required when | Name | Date | Decision |
 |---|---|---|---|---|
 | Author | Always | Theo | 2026-12-19 | — |
-| Engineering reviewer | Always, on the pull request | Greptile, on the pull request | — | Open |
+| Engineering reviewer | Always, on the pull request | Greptile, on the pull request | 2026-12-21 | Approved: 5/5 after two rounds, every finding fixed or answered |
 | Clinical Reviewer | §4 flags clinical-safety impact or changes clinical wording | Covered by CTO | 2026-12-19 | Approved: drafts only, two people-gates, demo marked in code |
 | Security Analyst | §4 flags security impact | Covered by CTO | 2026-12-19 | Approved: signed in both directions, server-only rules |
 | Compliance Officer | §4 flags data protection impact | Covered by CTO | 2026-12-19 | Approved: allowlist serializer with its identifier test |
@@ -378,6 +380,10 @@ functions.
 Open until each is done:
 
 - In Rovo chat the coordinator is listed twice, likely once per product it is installed in.
+- Forge storage is per installation, so a Rovo action served from the Confluence installation
+  answers "not set up" until Set up runs there. Asking Rovo from Jira works today.
+- Whether the guidance step for cholera testing should name NAAT or culture and antimicrobial
+  susceptibility tests, checked with a clinician before any wording changes.
 
 ## 10. Related records
 
