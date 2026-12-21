@@ -53,10 +53,11 @@ backend the app declares, and Tabibu verifies Atlassian's signed token before ac
 ## What comes in
 
 On a connected site, Tabibu sends signed events built from an allowlist: opaque references,
-stages, times, counts and the alert text a doctor approved. No name, contact detail, date of
-birth, national id, address, clinical note, symptom, finding, report text, image or slide is
-ever sent. With the demo county, the same kinds of event are generated on the site itself, and
-all of them are synthetic.
+stages, times, counts and the alert text a doctor approved. No patient detail is ever sent: no
+patient name, contact detail, date of birth, national id, address, clinical note, symptom,
+finding, report text, image or slide. A lab stage update carries the display name of the
+pathologist who signed it, so the lab can see who holds a case. With the demo county, the same
+kinds of event are generated on the site itself, and all of them are synthetic.
 
 ## Logs
 

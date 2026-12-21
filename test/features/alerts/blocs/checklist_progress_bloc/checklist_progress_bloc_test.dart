@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tabibu/core/constants/enums.dart';
+import 'package:tabibu/core/services/analytics_service.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_event.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_state.dart';
@@ -11,6 +12,8 @@ import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart';
 import 'package:tabibu/features/alerts/data/models/checklist_progress_model.dart';
 
 class _MockAlerts extends Mock implements AlertFirebase {}
+
+class _MockAnalytics extends Mock implements AnalyticsService {}
 
 const _progress = ChecklistProgressModel(
   found: true,
@@ -34,11 +37,17 @@ Future<void> _flush() async {
 
 void main() {
   late _MockAlerts alerts;
+  late _MockAnalytics analytics;
 
-  ChecklistProgressBloc build() => ChecklistProgressBloc(alerts);
+  ChecklistProgressBloc build() =>
+      ChecklistProgressBloc(alerts, analytics: analytics);
 
   setUp(() {
     alerts = _MockAlerts();
+    analytics = _MockAnalytics();
+    when(
+      () => analytics.logChecklistProgressRefreshed(),
+    ).thenAnswer((_) async {});
   });
 
   group('ChecklistProgressBloc', () {
@@ -61,6 +70,40 @@ void main() {
       ],
       verify: (_) {
         verify(() => alerts.fetchChecklistProgress('a1')).called(1);
+      },
+    );
+
+    blocTest<ChecklistProgressBloc, ChecklistProgressState>(
+      'a manual request logs one refresh event',
+      build: build,
+      setUp: () {
+        when(
+          () => alerts.fetchChecklistProgress('a1'),
+        ).thenAnswer((_) async => _progress);
+      },
+      act: (bloc) => bloc.add(
+        const ChecklistProgressRequested(alertUid: 'a1', manual: true),
+      ),
+      expect: () => [
+        const ChecklistProgressLoadInProgress(),
+        const ChecklistProgressLoadSuccess(progress: _progress),
+      ],
+      verify: (_) {
+        verify(() => analytics.logChecklistProgressRefreshed()).called(1);
+      },
+    );
+
+    blocTest<ChecklistProgressBloc, ChecklistProgressState>(
+      'an automatic request logs nothing',
+      build: build,
+      setUp: () {
+        when(
+          () => alerts.fetchChecklistProgress('a1'),
+        ).thenAnswer((_) async => _progress);
+      },
+      act: (bloc) => bloc.add(const ChecklistProgressRequested(alertUid: 'a1')),
+      verify: (_) {
+        verifyNever(() => analytics.logChecklistProgressRefreshed());
       },
     );
 

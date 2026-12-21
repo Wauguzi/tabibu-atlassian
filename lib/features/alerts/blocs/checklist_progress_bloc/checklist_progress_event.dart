@@ -8,10 +8,16 @@ sealed class ChecklistProgressEvent extends Equatable {
 }
 
 final class ChecklistProgressRequested extends ChecklistProgressEvent {
-  const ChecklistProgressRequested({required this.alertUid});
+  const ChecklistProgressRequested({
+    required this.alertUid,
+    this.manual = false,
+  });
 
   final String alertUid;
 
+  /// True only for a person's Refresh or Retry, never for an automatic load.
+  final bool manual;
+
   @override
-  List<Object?> get props => [alertUid];
+  List<Object?> get props => [alertUid, manual];
 }

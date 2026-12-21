@@ -21,7 +21,7 @@ class ChecklistProgressSection extends StatelessWidget {
 
   void _request(BuildContext context) => context
       .read<ChecklistProgressBloc>()
-      .add(ChecklistProgressRequested(alertUid: alertUid));
+      .add(ChecklistProgressRequested(alertUid: alertUid, manual: true));
 
   @override
   Widget build(BuildContext context) {

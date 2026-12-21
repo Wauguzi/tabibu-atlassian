@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:tabibu/core/constants/enums.dart';
 import 'package:tabibu/core/helpers/get_it_helper.dart';
 import 'package:tabibu/core/helpers/reference_data_helper.dart';
+import 'package:tabibu/core/services/analytics_service.dart';
 import 'package:tabibu/core/widgets/widgets.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_event.dart';
@@ -80,6 +81,8 @@ class _MockReferenceData extends Mock implements ReferenceDataHelper {}
 
 class _MockAlertFirebase extends Mock implements AlertFirebase {}
 
+class _MockAnalytics extends Mock implements AnalyticsService {}
+
 void main() {
   late MockAuthBloc authBloc;
   late MockAlertReviewBloc bloc;
@@ -118,8 +121,10 @@ void main() {
     when(
       () => alerts.watchChecklistSignal(any()),
     ).thenAnswer((_) => signal.stream);
+    final analytics = _MockAnalytics();
+    when(analytics.logChecklistProgressRefreshed).thenAnswer((_) async {});
     getIt.registerFactory<ChecklistProgressBloc>(
-      () => ChecklistProgressBloc(alerts),
+      () => ChecklistProgressBloc(alerts, analytics: analytics),
     );
     addTearDown(getIt.reset);
   });

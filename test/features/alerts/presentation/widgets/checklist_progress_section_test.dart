@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tabibu/core/constants/enums.dart';
+import 'package:tabibu/core/services/analytics_service.dart';
 import 'package:tabibu/core/widgets/widgets.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_event.dart';
@@ -15,6 +16,8 @@ import 'package:tabibu/l10n/l10n.dart';
 import '../../../../helpers/helpers.dart';
 
 class _MockAlerts extends Mock implements AlertFirebase {}
+
+class _MockAnalytics extends Mock implements AnalyticsService {}
 
 const _firstTicked = ChecklistProgressModel(
   found: true,
@@ -32,10 +35,15 @@ const _firstTicked = ChecklistProgressModel(
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   late _MockAlerts alerts;
+  late _MockAnalytics analytics;
   late ChecklistProgressBloc bloc;
 
   setUp(() {
     alerts = _MockAlerts();
+    analytics = _MockAnalytics();
+    when(
+      () => analytics.logChecklistProgressRefreshed(),
+    ).thenAnswer((_) async {});
   });
 
   tearDown(() async {
@@ -66,7 +74,7 @@ void main() {
       when(
         () => alerts.fetchChecklistProgress('a1'),
       ).thenAnswer((_) async => _firstTicked);
-      bloc = ChecklistProgressBloc(alerts)
+      bloc = ChecklistProgressBloc(alerts, analytics: analytics)
         ..add(const ChecklistProgressRequested(alertUid: 'a1'));
 
       await pumpSection(tester);
@@ -88,7 +96,7 @@ void main() {
       when(
         () => alerts.fetchChecklistProgress('a1'),
       ).thenAnswer((_) async => _firstTicked);
-      bloc = ChecklistProgressBloc(alerts)
+      bloc = ChecklistProgressBloc(alerts, analytics: analytics)
         ..add(const ChecklistProgressRequested(alertUid: 'a1'));
 
       await pumpSection(tester);
@@ -108,7 +116,7 @@ void main() {
       when(
         () => alerts.fetchChecklistProgress('a1'),
       ).thenAnswer((_) async => const ChecklistProgressModel());
-      bloc = ChecklistProgressBloc(alerts)
+      bloc = ChecklistProgressBloc(alerts, analytics: analytics)
         ..add(const ChecklistProgressRequested(alertUid: 'a1'));
 
       await pumpSection(tester);
@@ -128,7 +136,7 @@ void main() {
         if (calls == 1) throw AppError.unknown;
         return _firstTicked;
       });
-      bloc = ChecklistProgressBloc(alerts)
+      bloc = ChecklistProgressBloc(alerts, analytics: analytics)
         ..add(const ChecklistProgressRequested(alertUid: 'a1'));
 
       await pumpSection(tester);

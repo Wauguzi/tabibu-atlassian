@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:injectable/injectable.dart';
 import 'package:tabibu/core/constants/enums.dart';
+import 'package:tabibu/core/helpers/get_it_helper.dart';
+import 'package:tabibu/core/services/analytics_service.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_event.dart';
 import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_state.dart';
 import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart';
@@ -11,12 +15,14 @@ import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart';
 @injectable
 class ChecklistProgressBloc
     extends Bloc<ChecklistProgressEvent, ChecklistProgressState> {
-  ChecklistProgressBloc(this._alerts)
-    : super(const ChecklistProgressInitial()) {
+  ChecklistProgressBloc(this._alerts, {AnalyticsService? analytics})
+    : _analytics = analytics ?? getIt<AnalyticsService>(),
+      super(const ChecklistProgressInitial()) {
     on<ChecklistProgressRequested>(_onRequested, transformer: restartable());
   }
 
   final AlertFirebase _alerts;
+  final AnalyticsService _analytics;
 
   AppError _toAppError(Object e) => e is AppError ? e : .unknown;
 
@@ -24,6 +30,9 @@ class ChecklistProgressBloc
     ChecklistProgressRequested event,
     Emitter<ChecklistProgressState> emit,
   ) async {
+    if (event.manual) {
+      unawaited(_analytics.logChecklistProgressRefreshed());
+    }
     emit(const ChecklistProgressLoadInProgress());
     // Only the newest read may emit, so overlapping reads can't land out of
     // order. A failed re-read keeps the last good progress on screen.
