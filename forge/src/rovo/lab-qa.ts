@@ -226,13 +226,18 @@ export async function summariseAgreement(
   if (agreedResult.capped) {
     notes.push(`agreement count stops at ${PAGE * MAX_PAGES} lab cases`);
   }
+  // A capped count is a floor, so a rate from it could be wrong either way.
+  const capped = qaCapped || agreedResult.capped;
+  if (capped) {
+    notes.push('no rate, as a count is incomplete');
+  }
   const compared = agreed + disagreed;
   return JSON.stringify({
     month,
     compared,
     agreed,
     disagreed,
-    agreementRate: compared === 0 ? null : Math.round((agreed / compared) * 1000) / 10,
+    agreementRate: compared === 0 || capped ? null : Math.round((agreed / compared) * 1000) / 10,
     byBand,
     qaItems,
     ...(notes.length > 0 ? { note: notes.join('; ') } : {}),

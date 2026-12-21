@@ -318,6 +318,28 @@ describe('summariseAgreement', () => {
     assert.equal(out['note'], 'showing the first 100 QA items');
   });
 
+  it('gives no rate when either count stops at its page limit', async () => {
+    for (const cappedLabel of ['preread-agreed', 'tabibu-qa']) {
+      const fake = new Fake((method, path, body) => {
+        if (method === 'GET' && path.endsWith('/properties/tabibu')) {
+          return { status: 200, body: { value: { history: [{ stage: 'ReportSigned', at: '2026-12-05T09:00:00.000Z' }] } } };
+        }
+        if (method !== 'POST' || path !== '/rest/api/3/search/jql') return undefined;
+        const req = body as { jql: string };
+        const isAgreed = req.jql.includes('preread-agreed');
+        const issue = isAgreed
+          ? { key: 'TLAB-A1', fields: { created: '2026-11-20T08:00:00.000Z' } }
+          : qaIssue('TLAB-Q1', 'To Do', 'Low');
+        const more = req.jql.includes(cappedLabel) ? { nextPageToken: 'more' } : {};
+        return { status: 200, body: { issues: [issue], ...more } };
+      });
+      const out = JSON.parse(await summariseAgreement(fake, CFG, { month: '2026-12' }, NOW)) as Record<string, unknown>;
+      assert.equal(out['agreementRate'], null, cappedLabel);
+      assert.match(String(out['note']), /stops at 2000/, cappedLabel);
+      assert.match(String(out['note']), /no rate, as a count is incomplete/, cappedLabel);
+    }
+  });
+
   it('counts a signing near midnight in its Nairobi month, not its UTC month', async () => {
     const cases: [string, string][] = [
       ['2026-12-31T22:00:00.000Z', '2027-01'],
