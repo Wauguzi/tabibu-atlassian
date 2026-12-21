@@ -27,7 +27,16 @@ import {
   type OutbreakConfig,
 } from './jira/outbreak';
 import { applyRequestCreated, applyRequestStatusChanged, type ServicesConfig } from './jira/services';
-import { kvsConfig, kvsIncidentIndex, kvsIssueIndex, kvsLedger, kvsRequestIndex, kvsSecrets } from './store/kvs';
+import {
+  kvsConfig,
+  kvsIncidentIndex,
+  kvsIssueIndex,
+  kvsLedger,
+  kvsRequestIndex,
+  kvsSecrets,
+  lockSubject,
+  unlockSubject,
+} from './store/kvs';
 
 const WEB_TRIGGER_KEY = 'firebase-events';
 const log = (line: string): void => console.log(line);
@@ -157,6 +166,8 @@ export async function onEvent(req: WebTriggerRequest): Promise<WebTriggerRespons
   return handleEvent(req, {
     secret: () => kvsSecrets.pairingSecret(),
     ledger: kvsLedger,
+    lockSubject,
+    unlockSubject,
     apply,
     now: () => Date.now(),
     log,

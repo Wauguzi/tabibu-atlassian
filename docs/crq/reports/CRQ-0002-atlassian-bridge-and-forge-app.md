@@ -257,6 +257,13 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   publish now swallows only a deliberate refusal (`EventRefused`, such as the allowlist
   refusing a field); a failed Firestore read throws, so the trigger retries it within the
   six-hour window instead of dropping the event.
+- **One subject's events apply one at a time, and a failed read retries the tick.** The ledger
+  claimed each event alone, so two events for one case could both pass the stale check on the
+  same stored state, or both create an item. The web trigger now also holds a per-subject lock
+  (the case, alert or request reference) while it applies; a second event for the same subject
+  answers 503 with its claim released, and the sender's retry applies it afterwards. The
+  write-back's four Jira reads return Forge's `InvocationError` on a 429 or 5xx, as the send
+  already did, so a throttled read no longer loses the tick.
 
 ## 2. Business justification
 

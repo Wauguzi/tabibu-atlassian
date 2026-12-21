@@ -100,15 +100,25 @@ export async function onIssueUpdated(
   // Taken before the first read: two quick ticks read overlapping counts,
   // and the later-read one must not carry the later `at` with older counts.
   const at = deps.now().toISOString();
+  // A throttled or failed read is not a refusal: the tick is retried, as a
+  // failed send is. A 404 or any other 4xx still stops here, logging as before.
+  const readOutcome = (status: number, what: string, notFound?: string): InvocationError | 'stop' | 'ok' => {
+    if (status < 300) return 'ok';
+    if (status === 429 || status >= 500) {
+      stop(`could not read ${what} (status ${status}); retry requested`);
+      return new InvocationError({
+        retryAfter: 60,
+        retryReason:
+          status === 429 ? InvocationErrorCode.FUNCTION_UPSTREAM_RATE_LIMITED : InvocationErrorCode.FUNCTION_RETRY_REQUEST,
+      });
+    }
+    stop(status === 404 && notFound !== undefined ? notFound : `could not read ${what} (status ${status})`);
+    return 'stop';
+  };
   const stepRes = await deps.jira.call('GET', route`/rest/api/3/issue/${key}/properties/tabibu-step`);
-  if (stepRes.status === 404) {
-    stop('no tabibu-step property');
-    return;
-  }
-  if (stepRes.status >= 300) {
-    stop(`could not read tabibu-step (status ${stepRes.status})`);
-    return;
-  }
+  const stepRead = readOutcome(stepRes.status, 'tabibu-step', 'no tabibu-step property');
+  if (stepRead === 'stop') return;
+  if (stepRead !== 'ok') return stepRead;
   const step = stepRefOf(stepRes.body);
   if (step === undefined) {
     stop('tabibu-step property is not exactly an alert reference and step key');
@@ -116,10 +126,9 @@ export async function onIssueUpdated(
   }
 
   const issueRes = await deps.jira.call('GET', route`/rest/api/3/issue/${key}?fields=parent,status`);
-  if (issueRes.status >= 300) {
-    stop(`could not read the issue (status ${issueRes.status})`);
-    return;
-  }
+  const issueRead = readOutcome(issueRes.status, 'the issue');
+  if (issueRead === 'stop') return;
+  if (issueRead !== 'ok') return issueRead;
   const parentKey = text(field(issueRes.body, 'fields', 'parent', 'key'))?.trim().toUpperCase();
   if (parentKey === undefined || !ISSUE_KEY.test(parentKey)) {
     stop('the issue has no parent');
@@ -128,15 +137,13 @@ export async function onIssueUpdated(
   const done = statusCategoryKey(issueRes.body) === 'done';
 
   const parentRes = await deps.jira.call('GET', route`/rest/api/3/issue/${parentKey}?fields=subtasks`);
-  if (parentRes.status >= 300) {
-    stop(`could not read the parent (status ${parentRes.status})`);
-    return;
-  }
+  const parentRead = readOutcome(parentRes.status, 'the parent');
+  if (parentRead === 'stop') return;
+  if (parentRead !== 'ok') return parentRead;
   const propertyRes = await deps.jira.call('GET', route`/rest/api/3/issue/${parentKey}/properties/tabibu`);
-  if (propertyRes.status >= 300) {
-    stop(`could not read the parent tabibu property (status ${propertyRes.status})`);
-    return;
-  }
+  const propertyRead = readOutcome(propertyRes.status, 'the parent tabibu property');
+  if (propertyRead === 'stop') return;
+  if (propertyRead !== 'ok') return propertyRead;
   const property = storedProperty(propertyRes.body);
   if (property === undefined || property['type'] !== 'incident' || property['ref'] !== step.alertRef) {
     stop('the parent is not the incident for this step');

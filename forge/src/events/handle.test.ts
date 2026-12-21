@@ -51,9 +51,18 @@ function setup(over: Partial<HandleDeps> = {}) {
   const applied: AnyEnvelope[] = [];
   const logs: string[] = [];
   const ledger = new MemoryLedger();
+  const locks = new Set<string>();
   const deps: HandleDeps = {
     secret: async () => SECRET,
     ledger,
+    lockSubject: async (subject) => {
+      if (locks.has(subject)) return false;
+      locks.add(subject);
+      return true;
+    },
+    unlockSubject: async (subject) => {
+      locks.delete(subject);
+    },
     apply: async (e) => {
       applied.push(e);
     },
@@ -61,7 +70,7 @@ function setup(over: Partial<HandleDeps> = {}) {
     log: (l) => logs.push(l),
     ...over,
   };
-  return { deps, applied, logs, ledger };
+  return { deps, applied, logs, ledger, locks };
 }
 
 function request(body: unknown, opts: { ts?: number; secret?: string; headerCase?: 'lower' | 'upper' } = {}) {
@@ -199,6 +208,60 @@ describe('handleEvent', () => {
       apply: async () => Promise.reject(new TypeError('fetch failed')),
     });
     assert.equal((await handleEvent(request(event), deps)).statusCode, 503);
+  });
+
+  it('serialises events for one case while another case runs, and the retry applies after', async () => {
+    let releaseApply!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseApply = resolve;
+    });
+    let markEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    const second = { ...event, eventId: 'evt_ffffffffffffffffffffffffffffffff' };
+    const otherCase = {
+      ...event,
+      eventId: 'evt_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+      payload: { ...event.payload, caseRef: 'case_fedcba9876543210' },
+    };
+    const { deps, applied, ledger } = setup({
+      apply: async (e) => {
+        if (e.eventId === event.eventId) {
+          markEntered();
+          await gate;
+        }
+        applied.push(e);
+      },
+    });
+    const first = handleEvent(request(event), deps);
+    await entered;
+    const blocked = await handleEvent(request(second), deps);
+    assert.equal(blocked.statusCode, 503);
+    assert.equal(ledger.state.has(second.eventId), false);
+    assert.equal((await handleEvent(request(otherCase), deps)).statusCode, 200);
+    releaseApply();
+    assert.equal((await first).statusCode, 200);
+    assert.equal((await handleEvent(request(second), deps)).statusCode, 200);
+    assert.deepEqual(
+      applied.map((e) => e.eventId),
+      [otherCase.eventId, event.eventId, second.eventId],
+    );
+  });
+
+  it('frees the subject lock when apply throws, so the next event for the case runs', async () => {
+    let fail = true;
+    const { deps, locks } = setup({
+      apply: async () => {
+        if (fail) throw new JiraError(503, 'Jira said 503');
+      },
+    });
+    assert.equal((await handleEvent(request(event), deps)).statusCode, 503);
+    assert.equal(locks.size, 0);
+    fail = false;
+    const second = { ...event, eventId: 'evt_dddddddddddddddddddddddddddddddd' };
+    assert.equal((await handleEvent(request(second), deps)).statusCode, 200);
+    assert.equal(locks.size, 0);
   });
 
   it('answers 503 while another delivery holds the claim', async () => {

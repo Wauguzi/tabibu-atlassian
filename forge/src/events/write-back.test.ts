@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { InvocationErrorCode } from '@forge/events';
+
 import type { JiraClient, JiraResponse, Route } from '../jira/client';
 import { IDSR_RESPONSE_STEPS } from '../data/checklist';
 import { onIssueUpdated, type IssueUpdatedEvent, type WriteBackDeps } from './write-back';
@@ -38,6 +40,8 @@ function subtask(title: string, category: string): unknown {
 
 interface FixtureOptions {
   stepProperty?: JiraResponse;
+  issueStatus?: number;
+  parentStatus?: number;
   parentProperty?: JiraResponse;
   itemCategory?: string;
   subtasks?: unknown[];
@@ -64,7 +68,7 @@ function fixture(options: FixtureOptions = {}): Fake {
     }
     if (path === '/rest/api/3/issue/TOUT-5?fields=parent,status') {
       return {
-        status: 200,
+        status: options.issueStatus ?? 200,
         body: {
           fields: {
             parent: { key: 'TOUT-1' },
@@ -76,7 +80,7 @@ function fixture(options: FixtureOptions = {}): Fake {
     if (path === '/rest/api/3/issue/TOUT-1?fields=subtasks') {
       options.onSubtasksRead?.();
       await options.subtasksGate;
-      return { status: 200, body: { fields: { subtasks } } };
+      return { status: options.parentStatus ?? 200, body: { fields: { subtasks } } };
     }
     if (path === '/rest/api/3/issue/TOUT-1/properties/tabibu') {
       return (
@@ -130,6 +134,11 @@ function isInvocationError(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as { _retry?: unknown; retryOptions?: unknown };
   return candidate._retry === true && typeof candidate.retryOptions === 'object' && candidate.retryOptions !== null;
+}
+
+function retryReasonOf(value: unknown): string | undefined {
+  if (!isInvocationError(value)) return undefined;
+  return (value as { retryOptions: { retryReason?: string } }).retryOptions.retryReason;
 }
 
 const EVENT: IssueUpdatedEvent = {
@@ -206,9 +215,36 @@ describe('checklist write-back', () => {
 
   it('stops when there is no tabibu-step property', async () => {
     const { deps, sent } = setup(fixture({ stepProperty: { status: 404, body: {} } }));
-    await onIssueUpdated(EVENT, deps);
+    const result = await onIssueUpdated(EVENT, deps);
+    assert.equal(result, undefined);
     assert.equal(sent.length, 0);
   });
+
+  for (const [name, optionsFor] of [
+    ['the step property', (status: number): FixtureOptions => ({ stepProperty: { status, body: {} } })],
+    ['the issue', (status: number): FixtureOptions => ({ issueStatus: status })],
+    ['the parent', (status: number): FixtureOptions => ({ parentStatus: status })],
+    ['the parent property', (status: number): FixtureOptions => ({ parentProperty: { status, body: {} } })],
+  ] as const) {
+    it(`retries a 503 reading ${name} and sends nothing`, async () => {
+      const { deps, sent, logs } = setup(fixture(optionsFor(503)));
+      const result = await onIssueUpdated(EVENT, deps);
+      assert.ok(isInvocationError(result), `reading ${name}`);
+      assert.equal(retryReasonOf(result), InvocationErrorCode.FUNCTION_RETRY_REQUEST);
+      assert.equal(sent.length, 0);
+      assert.match(logs[0] ?? '', /could not read/);
+      assert.match(logs[0] ?? '', /retry requested/);
+    });
+
+    it(`returns the rate-limited code on a 429 reading ${name} and sends nothing`, async () => {
+      const { deps, sent, logs } = setup(fixture(optionsFor(429)));
+      const result = await onIssueUpdated(EVENT, deps);
+      assert.ok(isInvocationError(result), `reading ${name}`);
+      assert.equal(retryReasonOf(result), InvocationErrorCode.FUNCTION_UPSTREAM_RATE_LIMITED);
+      assert.equal(sent.length, 0);
+      assert.match(logs[0] ?? '', /retry requested/);
+    });
+  }
 
   it('stops on a malformed tabibu-step property or one with extra keys', async () => {
     for (const property of [

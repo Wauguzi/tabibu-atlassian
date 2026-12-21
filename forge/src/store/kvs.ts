@@ -50,6 +50,30 @@ export const kvsLedger: EventLedger = {
   },
 };
 
+const lockKeyOf = (subject: string): string => `lock:${subject}`;
+
+// Two events for one subject must not apply at once: both could pass the
+// stale check on the same stored state and the older could win. The TTL is
+// the claim's, so a caller that dies holding the lock frees it itself.
+export async function lockSubject(subject: string): Promise<boolean> {
+  const key = lockKeyOf(subject);
+  try {
+    await kvs.set(key, 'held', {
+      keyPolicy: 'FAIL_IF_EXISTS',
+      ttl: { value: PENDING_MINUTES, unit: 'MINUTES' },
+    });
+    return true;
+  } catch (error) {
+    // The platform documents no code for "exists", so the key itself decides.
+    if ((await kvs.get<string>(key)) !== undefined) return false;
+    throw error;
+  }
+}
+
+export async function unlockSubject(subject: string): Promise<void> {
+  await kvs.delete(lockKeyOf(subject));
+}
+
 export const kvsSecrets: SecretStore = {
   pairingSecret: () => kvs.getSecret<string>(PAIRING_SECRET),
   setPairingSecret: (secret) => kvs.setSecret(PAIRING_SECRET, secret),
