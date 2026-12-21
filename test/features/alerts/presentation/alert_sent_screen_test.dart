@@ -1,18 +1,25 @@
 // cspell:ignore Ongezeko kila mwenye homa chandarua
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tabibu/core/constants/enums.dart';
 import 'package:tabibu/core/helpers/get_it_helper.dart';
 import 'package:tabibu/core/helpers/reference_data_helper.dart';
+import 'package:tabibu/core/services/analytics_service.dart';
 import 'package:tabibu/core/widgets/widgets.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_event.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_state.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
+import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart';
 import 'package:tabibu/features/alerts/data/models/alert_evidence_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_text_model.dart';
+import 'package:tabibu/features/alerts/data/models/checklist_progress_model.dart';
 import 'package:tabibu/features/alerts/data/models/notifiable_disease_model.dart';
 import 'package:tabibu/features/alerts/presentation/alert_sent_screen.dart';
 import 'package:tabibu/features/alerts/presentation/widgets/alert_demo_pill.dart';
@@ -45,12 +52,21 @@ AlertModel _alert({
   String uid = 'a1',
   bool synthetic = false,
   Map<String, AlertTextModel> approvedText = _approved,
+  String status = 'Approved',
+  String deliveredTo = '',
+  bool evidenceRetracted = false,
+  String audience = 'CliniciansThenPatients',
+  String decidedByName = '',
 }) => AlertModel(
   uid: uid,
   diseaseId: 'malaria',
   countyName: 'Embakasi',
-  status: 'Approved',
+  status: status,
   synthetic: synthetic,
+  deliveredTo: deliveredTo,
+  evidenceRetracted: evidenceRetracted,
+  audience: audience,
+  decidedByName: decidedByName,
   decidedAt: '2026-11-02T09:30:00Z',
   approvedText: approvedText,
   machineText: const {
@@ -63,6 +79,10 @@ AlertModel _alert({
 
 class _MockReferenceData extends Mock implements ReferenceDataHelper {}
 
+class _MockAlertFirebase extends Mock implements AlertFirebase {}
+
+class _MockAnalytics extends Mock implements AnalyticsService {}
+
 void main() {
   late MockAuthBloc authBloc;
   late MockAlertReviewBloc bloc;
@@ -70,6 +90,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const AlertReviewReset());
+    registerFallbackValue('');
   });
 
   setUp(() {
@@ -79,6 +100,33 @@ void main() {
     );
     bloc = MockAlertReviewBloc();
     when(() => bloc.add(any())).thenReturn(null);
+    final alerts = _MockAlertFirebase();
+    when(() => alerts.fetchChecklistProgress(any())).thenAnswer(
+      (_) async => const ChecklistProgressModel(
+        found: true,
+        total: 11,
+        doneCount: 1,
+        steps: {
+          'verify-confirm': ChecklistStepModel(
+            done: true,
+            at: '2026-12-19T00:45:31.518Z',
+          ),
+        },
+      ),
+    );
+    // A signal that never ticks. Broadcast, so closing it completes even
+    // when a non-approver's screen never listens.
+    final signal = StreamController<String>.broadcast();
+    addTearDown(signal.close);
+    when(
+      () => alerts.watchChecklistSignal(any()),
+    ).thenAnswer((_) => signal.stream);
+    final analytics = _MockAnalytics();
+    when(analytics.logChecklistProgressRefreshed).thenAnswer((_) async {});
+    getIt.registerFactory<ChecklistProgressBloc>(
+      () => ChecklistProgressBloc(alerts, analytics: analytics),
+    );
+    addTearDown(getIt.reset);
   });
 
   void mockState(AlertReviewState state) =>
@@ -219,6 +267,17 @@ void main() {
       expect(find.text('More malaria than usual'), findsOneWidget);
     });
 
+    testWidgets('the response checklist sits below the approved text', (
+      tester,
+    ) async {
+      mockState(AlertReviewLoadSuccess(current: _alert()));
+      await pumpScreen(tester);
+
+      expect(find.text('Malaria rise in Embakasi'), findsOneWidget);
+      expect(find.text(l10n.checklistProgressTitle), findsOneWidget);
+      expect(find.text('1 of 11 steps done'), findsOneWidget);
+    });
+
     testWidgets('carries no AI frame: this text is approved', (tester) async {
       mockState(AlertReviewLoadSuccess(current: _alert()));
       await pumpScreen(tester);
@@ -329,13 +388,64 @@ void main() {
       verify(() => bloc.add(const AlertReviewOpened(alertUid: 'a1'))).called(1);
     });
 
-    testWidgets('does not reload an alert the bloc already holds', (
-      tester,
-    ) async {
+    testWidgets('re-reads an alert the bloc already holds', (tester) async {
       mockState(AlertReviewLoadSuccess(current: _alert()));
       await pumpScreen(tester);
 
-      verifyNever(() => bloc.add(any()));
+      // The held copy stays on screen above, while the fresh read runs:
+      // a stop or hold since it was held must show tonight.
+      expect(find.text('Malaria rise in Embakasi'), findsOneWidget);
+      verify(() => bloc.add(const AlertReviewOpened(alertUid: 'a1'))).called(1);
+    });
+
+    testWidgets('a stopped delivery shows the stopped copy, not the sent '
+        'body', (tester) async {
+      mockState(
+        AlertReviewLoadSuccess(
+          current: _alert(
+            status: 'Delivered',
+            deliveredTo: 'CliniciansOnly',
+            evidenceRetracted: true,
+          ),
+        ),
+      );
+      await pumpScreen(tester);
+
+      expect(find.text(l10n.alertReviewStoppedHeadline), findsOneWidget);
+      expect(find.text(l10n.alertReviewStoppedBody), findsOneWidget);
+      expect(find.text(l10n.alertReviewSentBody), findsNothing);
+      expect(find.text(l10n.alertReviewApprovedSent), findsNothing);
+    });
+
+    testWidgets('shows who approved it when the name is stored', (
+      tester,
+    ) async {
+      mockState(
+        AlertReviewLoadSuccess(
+          current: _alert(decidedByName: 'Dr. Achieng Odhiambo'),
+        ),
+      );
+      await pumpScreen(tester);
+
+      expect(
+        find.text(l10n.alertReviewApprovedBy('Dr. Achieng Odhiambo')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a load failure with nothing held shows the error and a '
+        'Retry that re-reads', (tester) async {
+      mockState(const AlertReviewLoadFailure(error: AppError.dataNotFound));
+      await pumpScreen(tester);
+
+      expect(find.text(l10n.errorDataNotFound), findsOneWidget);
+      expect(find.byType(LoadingView), findsNothing);
+
+      clearInteractions(bloc);
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+
+      verify(() => bloc.add(const AlertReviewOpened(alertUid: 'a1'))).called(1);
     });
 
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -370,5 +480,79 @@ void main() {
         },
       );
     }
+  });
+
+  group('alertSentCopyFor', () {
+    test('approved and not yet delivered is in progress', () {
+      expect(alertSentCopyFor(_alert()), AlertSentCopy.inProgress);
+    });
+
+    test('approved for doctors only says so before delivery', () {
+      expect(
+        alertSentCopyFor(_alert(audience: 'CliniciansOnly')),
+        AlertSentCopy.inProgressToClinicians,
+      );
+    });
+
+    test('delivered to everyone is sent to all', () {
+      expect(
+        alertSentCopyFor(
+          _alert(status: 'Delivered', deliveredTo: 'CliniciansAndPatients'),
+        ),
+        AlertSentCopy.sentToAll,
+      );
+    });
+
+    test('delivered to clinicians only, for clinicians only, is sent to '
+        'clinicians', () {
+      expect(
+        alertSentCopyFor(
+          _alert(
+            status: 'Delivered',
+            deliveredTo: 'CliniciansOnly',
+            audience: 'CliniciansOnly',
+          ),
+        ),
+        AlertSentCopy.sentToClinicians,
+      );
+    });
+
+    test('delivered to clinicians only after the evidence was retracted '
+        'is stopped', () {
+      expect(
+        alertSentCopyFor(
+          _alert(
+            status: 'Delivered',
+            deliveredTo: 'CliniciansOnly',
+            evidenceRetracted: true,
+          ),
+        ),
+        AlertSentCopy.stopped,
+      );
+    });
+
+    test('a then-patients alert finished as clinicians only was stopped '
+        'mid-delivery', () {
+      expect(
+        alertSentCopyFor(
+          _alert(status: 'Delivered', deliveredTo: 'CliniciansOnly'),
+        ),
+        AlertSentCopy.stopped,
+      );
+    });
+
+    test('the retraction marker wins even for a clinicians-only audience', () {
+      expect(
+        alertSentCopyFor(
+          _alert(
+            status: 'Delivered',
+            deliveredTo: 'CliniciansOnly',
+            audience: 'CliniciansOnly',
+            evidenceRetracted: true,
+          ),
+        ),
+        AlertSentCopy.stopped,
+      );
+    });
   });
 }

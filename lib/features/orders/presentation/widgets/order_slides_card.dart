@@ -335,11 +335,7 @@ class _SlideStatus extends StatelessWidget {
         return Row(
           mainAxisSize: .min,
           children: [
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const TabibuSpinner(size: 14),
             const SizedBox(width: AppSpacing.xs),
             Text(l10n.orderSlidesUploading, style: textTheme.bodySmall),
           ],

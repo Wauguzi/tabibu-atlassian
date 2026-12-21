@@ -1,0 +1,248 @@
+app:
+  id: ari:cloud:ecosystem::app/2a1a9617-664e-46ee-b72c-4f85d913aaa8
+  runtime:
+    name: nodejs24.x
+modules:
+  rovo:agent:
+    - key: outbreak-coordinator
+      name: Outbreak coordinator
+      description: Helps a county team run an IDSR outbreak response tracked in Tabibu Outbreaks. Reads the response and saves situation reports as Confluence drafts for a person to review and publish.
+      prompt: resource:prompts;outbreak-coordinator.txt
+      conversationStarters:
+        - What's open in this response?
+        - Which IDSR steps are still open?
+        - Draft today's situation report
+      actions:
+        - get-incident-context
+        - get-idsr-guidance
+        - draft-situation-report
+    - key: lab-qa-analyst
+      name: Lab QA analyst
+      description: Helps a lab team track turnaround and pre-read agreement in Tabibu Lab. Reads work items and saves monthly QA reviews as Confluence drafts for a person to review and publish.
+      prompt: resource:prompts;lab-qa-analyst.txt
+      conversationStarters:
+        - Which cases will miss turnaround?
+        - How did the pre-read agree this month?
+        - Draft the monthly QA review
+      actions:
+        - list-turnaround-risk
+        - summarise-agreement
+        - draft-qa-review
+    - key: services-triage
+      name: Patient services triage
+      description: Helps lab staff triage patient requests in Tabibu Patient Services. Reads requests and saves suggested replies as internal comments staff review; it never replies to a patient.
+      prompt: resource:prompts;services-triage.txt
+      conversationStarters:
+        - Summarise the open requests
+        - Suggest a reply to this request
+      actions:
+        - get-request-context
+        - suggest-reply
+  action:
+    - key: get-incident-context
+      name: Get outbreak response context
+      function: rovo-incident
+      actionVerb: GET
+      description: Reads a Tabibu outbreak response (disease, county, week, alert text, IDSR checklist progress and mirrored updates). With no key, lists the open responses.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The outbreak response work item key, for example TOUT-1. Leave empty to list the open responses.
+    - key: get-idsr-guidance
+      name: Get IDSR response guidance
+      function: rovo-guidance
+      actionVerb: GET
+      description: Returns the IDSR response steps in order, each with its section of the WHO AFRO IDSR Technical Guidelines, Booklet Three, and a link.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: false
+          description: Optional; the guidance is returned whole.
+    - key: draft-situation-report
+      name: Save a situation report draft
+      function: rovo-draft-report
+      actionVerb: CREATE
+      description: Saves a situation report for a Tabibu outbreak response as an unpublished Confluence draft labelled as Rovo-drafted. Never publishes.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The outbreak response work item key, for example TOUT-1.
+        title:
+          title: Title
+          type: string
+          required: true
+          description: The report title.
+        content:
+          title: Report text
+          type: string
+          required: true
+          description: The report in plain text, with blank lines between paragraphs, "- " bullets and "## " headings.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: The space to save the draft in. Defaults to TABIBU.
+    - key: list-turnaround-risk
+      name: List turnaround risk
+      function: rovo-tat-risk
+      actionVerb: GET
+      description: Lists open Tabibu Lab cases whose due date is within the given number of days, soonest due first, each with its turnaround risk. Case references are never returned.
+      inputs:
+        withinDays:
+          title: Within days
+          type: number
+          required: false
+          description: Optional; a whole number from 0 to 14. Defaults to 2.
+    - key: summarise-agreement
+      name: Summarise pre-read agreement
+      function: rovo-agreement
+      actionVerb: GET
+      description: Counts a month's compared lab cases by whether the signed result agreed with the pre-read, gives the agreement rate and counts disagreements by pre-read confidence band, and lists that month's QA items.
+      inputs:
+        month:
+          title: Month
+          type: string
+          required: false
+          description: Optional; the month as YYYY-MM. Defaults to the current month.
+    - key: draft-qa-review
+      name: Save a QA review draft
+      function: rovo-draft-qa
+      actionVerb: CREATE
+      description: Saves a monthly QA review as an unpublished Confluence draft labelled as Rovo-drafted. Never publishes.
+      inputs:
+        month:
+          title: Month
+          type: string
+          required: true
+          description: The month the review covers, as YYYY-MM.
+        title:
+          title: Title
+          type: string
+          required: true
+          description: The review title.
+        content:
+          title: Review text
+          type: string
+          required: true
+          description: The review in plain text, with blank lines between paragraphs, "- " bullets and "## " headings.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: The space to save the draft in. Defaults to TABIBU.
+    - key: get-request-context
+      name: Get patient request context
+      function: rovo-request-context
+      actionVerb: GET
+      description: Reads a Tabibu patient request (category, status, created time and its de-identified text) and the linked lab item's status and due date. With no key, lists the open requests. Never returns a request reference or any comment.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The patient request work item key, for example TSVC-1. Leave empty to list the open requests.
+    - key: suggest-reply
+      name: Suggest a reply to a patient request
+      function: rovo-suggest-reply
+      actionVerb: UPDATE
+      description: Saves a suggested reply as an internal comment on a Tabibu patient request, marked in code as an AI suggestion. The comment is never public and never sent to the patient; a staff member reviews it and writes the reply.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The patient request work item key, for example TSVC-1.
+        reply:
+          title: Suggested reply
+          type: string
+          required: true
+          description: The suggested reply text, at most 2000 characters. Saved as an internal comment only.
+  jira:adminPage:
+    - key: tabibu-admin
+      resource: admin
+      resolver: { function: resolver }
+      render: native
+      title: Tabibu
+  jira:issuePanel:
+    - key: tabibu-panel
+      resource: panel
+      resolver: { function: resolver }
+      render: native
+      title: Tabibu
+      icon: resource:icons;tabibu.svg
+  webtrigger:
+    - key: firebase-events
+      function: on-event
+      urlFormat: v2
+      response: { type: dynamic }
+  consumer:
+    - key: demo-county-consumer
+      queue: demo-county
+      function: on-demo-step
+  trigger:
+    - key: issue-updated-trigger
+      events:
+        - avi:jira:updated:issue
+      function: on-issue-updated
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: on-event
+      handler: index.onEvent
+    - key: on-demo-step
+      handler: index.onDemoStep
+    - key: rovo-incident
+      handler: index.rovoGetIncidentContext
+    - key: rovo-guidance
+      handler: index.rovoGetIdsrGuidance
+    - key: rovo-draft-report
+      handler: index.rovoDraftSituationReport
+    - key: rovo-tat-risk
+      handler: index.rovoListTurnaroundRisk
+    - key: rovo-agreement
+      handler: index.rovoSummariseAgreement
+    - key: rovo-draft-qa
+      handler: index.rovoDraftQaReview
+    - key: rovo-request-context
+      handler: index.rovoGetRequestContext
+    - key: rovo-suggest-reply
+      handler: index.rovoSuggestReply
+    - key: on-issue-updated
+      handler: index.onIssueUpdated
+resources:
+  - key: admin
+    path: src/frontend/admin.tsx
+  - key: panel
+    path: src/frontend/panel.tsx
+  - key: icons
+    path: static/icons
+  - key: prompts
+    path: prompts
+remotes:
+  - key: tabibu
+    baseUrl: https://europe-west1-tabibu-atlassian.cloudfunctions.net
+    operations: [ fetch, compute ]
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - read:requesttype:jira-service-management
+    - write:requesttype:jira-service-management
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:page:confluence
+    - read:space:confluence
+    - write:page:confluence
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - remote: tabibu

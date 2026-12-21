@@ -323,6 +323,7 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
     required List<CaseModel> ready,
     required int requested,
     required List<AlertModel> queue,
+    required List<AlertModel> recent,
   }) {
     final l10n = context.l10n;
     final reports = ShortcutTile(
@@ -343,7 +344,8 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
       onTap: () => const BookingRequestsRoute().push<void>(context),
     );
     final oldest = _roles.canApproveAlerts ? _oldestAlert(queue) : null;
-    if (oldest == null) {
+    final newest = _roles.canApproveAlerts ? recent.firstOrNull : null;
+    if (oldest == null && newest == null) {
       return IntrinsicHeight(
         child: Row(
           crossAxisAlignment: .stretch,
@@ -361,13 +363,21 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
       bottom: ShortcutTile(
         icon: Assets.icons.infoIcon,
         tone: .butter,
-        title: l10n.doctorHomeAlertTile,
-        body: oldest.countyName,
-        badge: StatusChip(
-          label: l10n.doctorHomeAlertNew(queue.length),
-          tone: .attention,
-        ),
-        onTap: () => AlertReviewRoute(alertUid: oldest.uid).push<void>(context),
+        title: oldest != null
+            ? l10n.doctorHomeAlertTile
+            : l10n.doctorHomeAlertTileSent,
+        body: oldest != null
+            ? oldest.countyName
+            : l10n.doctorHomeAlertLastSent(newest!.countyName),
+        badge: oldest == null
+            ? null
+            : StatusChip(
+                label: l10n.doctorHomeAlertNew(queue.length),
+                tone: .attention,
+              ),
+        onTap: () => oldest != null
+            ? AlertReviewRoute(alertUid: oldest.uid).push<void>(context)
+            : AlertSentRoute(alertUid: newest!.uid).push<void>(context),
       ),
     );
   }
@@ -440,6 +450,9 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
     final cases = context.watch<CasesBloc>().state;
     final queue = _roles.canApproveAlerts
         ? context.watch<AlertReviewBloc>().state.queue
+        : const <AlertModel>[];
+    final recent = _roles.canApproveAlerts
+        ? context.watch<AlertReviewBloc>().state.recent
         : const <AlertModel>[];
     final invite = context.watch<MdtBloc>().state.invites.firstOrNull;
 
@@ -560,7 +573,12 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
             const SizedBox(height: AppSpacing.sectionGap),
             SectionHeader(title: l10n.doctorHomeNeedsYou),
             const SizedBox(height: AppSpacing.sm),
-            _needsYou(ready: ready, requested: requested, queue: queue),
+            _needsYou(
+              ready: ready,
+              requested: requested,
+              queue: queue,
+              recent: recent,
+            ),
             if (invite != null) ...[
               const SizedBox(height: AppSpacing.md),
               _mdtInvite(invite),

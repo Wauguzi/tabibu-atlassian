@@ -230,8 +230,7 @@ class _OrderPatientStepState extends State<OrderPatientStep> {
       child: Stack(
         children: [
           // The dashboard's indicator: native on iOS, in the primary colour.
-          RefreshIndicator.adaptive(
-            color: Theme.of(context).colorScheme.primary,
+          TabibuRefresh(
             onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),

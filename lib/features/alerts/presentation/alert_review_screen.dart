@@ -44,6 +44,7 @@ class AlertReviewScreen extends StatefulWidget {
 
 class _AlertReviewScreenState extends State<AlertReviewScreen> {
   late final bool _canApprove;
+  bool _sentRedirected = false;
 
   late final Future<List<NotifiableDiseaseModel>> _register = _loadRegister();
 
@@ -69,6 +70,16 @@ class _AlertReviewScreenState extends State<AlertReviewScreen> {
     AlertReviewOpened(alertUid: widget.alertUid),
   );
 
+  void _openSent() {
+    if (_sentRedirected) return;
+    _sentRedirected = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AlertSentRoute(alertUid: widget.alertUid).pushReplacement(context);
+      }
+    });
+  }
+
   void _onState(BuildContext context, AlertReviewState state) {
     final ours = state.current?.uid == widget.alertUid;
     switch (state) {
@@ -78,6 +89,7 @@ class _AlertReviewScreenState extends State<AlertReviewScreen> {
         if (decision == .reject) {
           const DoctorHomeRoute().go(context);
         } else {
+          _sentRedirected = true;
           AlertSentRoute(alertUid: widget.alertUid).pushReplacement(context);
         }
       case AlertDecisionFailure(:final error) when ours:
@@ -289,8 +301,14 @@ class _AlertReviewScreenState extends State<AlertReviewScreen> {
                 ),
               );
             }
+            if (alert.isApprovedOrDelivered) {
+              // A decided alert has no review: the sent screen is its home,
+              // whether the bloc held it on open or a load brought it.
+              _openSent();
+              return LoadingView(semanticLabel: l10n.alertReviewTitle);
+            }
             if (!alert.isAwaitingDecision) {
-              // Decided, withdrawn or expired: there is nothing to approve,
+              // Rejected, withdrawn or expired: there is nothing to approve,
               // and its drafts are no longer "not sent" to show.
               return Padding(
                 padding: const EdgeInsets.all(AppSpacing.screenMargin),

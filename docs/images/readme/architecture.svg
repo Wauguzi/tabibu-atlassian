@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Tabibu</title>
+<desc>Signed, de-identified events become Jira work, Rovo drafts and a person’s decision. Nothing clinical leaves Firebase.</desc>
+<style>@media (prefers-reduced-motion: reduce) { .dots { display: none; } }</style>
+<defs>
+<marker id="arrowFlow" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#5FB3AA"/></marker>
+<marker id="arrowGreen" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#4CC38A"/></marker>
+<marker id="arrowAmber" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#E8B04B"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="900" rx="24" fill="#0E1A1F"/>
+
+<text x="64" y="76" font-size="30" fill="#F2F7F6" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu</text>
+<text x="64" y="106" font-size="16" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Signed, de-identified events become Jira work, Rovo drafts and a person’s decision. Nothing clinical leaves Firebase.</text>
+<rect x="40" y="140" width="520" height="660" rx="18" fill="#13242A" stroke="#2B4148" stroke-width="1.5"/>
+<rect x="60" y="126" width="174.8" height="28" rx="14" fill="#1E6B66"/>
+<text x="147.4" y="145" font-size="14" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" letter-spacing="0.4">TABIBU · FIREBASE</text>
+<rect x="620" y="140" width="940" height="660" rx="18" fill="#0F2236" stroke="#1F6FEB" stroke-width="1.5"/>
+<rect x="640" y="126" width="208.4" height="28" rx="14" fill="#0C66E4"/>
+<text x="744.2" y="145" font-size="14" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" letter-spacing="0.4">ATLASSIAN · FORGE APP</text>
+<rect x="1200" y="184" width="336" height="404" rx="18" fill="none" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<rect x="1220" y="170" width="242.0" height="28" rx="14" fill="#6E5DC6"/>
+<text x="1341.0" y="189" font-size="14" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" letter-spacing="0.4">ROVO AGENTS · DRAFTS ONLY</text>
+<rect x="72" y="196" width="216" height="92" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="92" y="230" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu app</text>
+<text x="92" y="252" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">patients · doctors</text>
+<text x="92" y="272" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">pathologists</text>
+<rect x="214.0" y="186" width="58.0" height="20" rx="10" fill="#1E6B66"/>
+<text x="243.0" y="200" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu</text>
+
+<rect x="72" y="340" width="216" height="92" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="92" y="374" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Cloud Functions</text>
+<text x="92" y="396" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Firestore records</text>
+<text x="92" y="416" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">stages · alerts</text>
+
+<rect x="72" y="484" width="216" height="92" rx="14" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="92" y="518" font-size="17" fill="#C9B8FF" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">AI drafts</text>
+<text x="92" y="540" font-size="14" fill="#A99CC9" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Gemini, in Functions</text>
+<text x="92" y="560" font-size="14" fill="#A99CC9" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">a person approves</text>
+
+<rect x="320" y="350" width="208" height="72" rx="14" fill="#16262C" stroke="#E8B04B" stroke-width="2"/>
+<text x="340" y="384" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Allowlist</text>
+<text x="340" y="406" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">refs · stages · counts</text>
+
+<rect x="72" y="680" width="216" height="92" rx="14" fill="#12352A" stroke="#4CC38A" stroke-width="2"/>
+<text x="92" y="714" font-size="17" fill="#DFF7EA" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Alert sent screen</text>
+<text x="92" y="736" font-size="14" fill="#9FD8BC" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">the doctor sees ticks</text>
+<text x="92" y="756" font-size="14" fill="#9FD8BC" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">live</text>
+<rect x="214.0" y="670" width="58.0" height="20" rx="10" fill="#1E6B66"/>
+<text x="243.0" y="684" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu</text>
+
+<rect x="320" y="690" width="208" height="72" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="340" y="724" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">atlassianRemote</text>
+<text x="340" y="746" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">verifies the token</text>
+
+<rect x="652" y="350" width="200" height="72" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="672" y="384" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Web trigger</text>
+<text x="672" y="406" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">HMAC-signed, once</text>
+<rect x="785.0" y="340" width="51.0" height="20" rx="10" fill="#0C66E4"/>
+<text x="810.5" y="354" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Forge</text>
+
+<rect x="900" y="216" width="260" height="72" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="920" y="250" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu Lab</text>
+<text x="920" y="272" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">case queue · QA items</text>
+<rect x="1100.0" y="206" width="44.0" height="20" rx="10" fill="#0C66E4"/>
+<text x="1122.0" y="220" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Jira</text>
+
+<rect x="900" y="350" width="260" height="72" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="920" y="384" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Patient Services</text>
+<text x="920" y="406" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">requests by type</text>
+<rect x="1107.0" y="340" width="37.0" height="20" rx="10" fill="#0C66E4"/>
+<text x="1125.5" y="354" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">JSM</text>
+
+<rect x="900" y="484" width="260" height="72" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="920" y="518" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Tabibu Outbreaks</text>
+<text x="920" y="540" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">incident · 11 IDSR steps</text>
+<rect x="1100.0" y="474" width="44.0" height="20" rx="10" fill="#0C66E4"/>
+<text x="1122.0" y="488" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Jira</text>
+
+<rect x="1220" y="216" width="296" height="72" rx="14" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1240" y="250" font-size="17" fill="#C9B8FF" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Lab QA analyst</text>
+<text x="1240" y="272" font-size="14" fill="#A99CC9" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Confluence review draft</text>
+<rect x="1456.0" y="206" width="44.0" height="20" rx="10" fill="#6E5DC6"/>
+<text x="1478.0" y="220" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Rovo</text>
+
+<rect x="1220" y="350" width="296" height="72" rx="14" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1240" y="384" font-size="17" fill="#C9B8FF" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Patient services triage</text>
+<text x="1240" y="406" font-size="14" fill="#A99CC9" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">internal reply note</text>
+<rect x="1456.0" y="340" width="44.0" height="20" rx="10" fill="#6E5DC6"/>
+<text x="1478.0" y="354" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Rovo</text>
+
+<rect x="1220" y="484" width="296" height="72" rx="14" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1240" y="518" font-size="17" fill="#C9B8FF" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Outbreak coordinator</text>
+<text x="1240" y="540" font-size="14" fill="#A99CC9" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Confluence situation report</text>
+<rect x="1456.0" y="474" width="44.0" height="20" rx="10" fill="#6E5DC6"/>
+<text x="1478.0" y="488" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Rovo</text>
+
+<rect x="1220" y="640" width="296" height="92" rx="14" fill="#12352A" stroke="#4CC38A" stroke-width="2"/>
+<text x="1240" y="674" font-size="17" fill="#DFF7EA" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">A person decides</text>
+<text x="1240" y="696" font-size="14" fill="#9FD8BC" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">publishes the Confluence page</text>
+<text x="1240" y="716" font-size="14" fill="#9FD8BC" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">writes the patient reply</text>
+
+<line x1="590" y1="150" x2="590" y2="356" stroke="#E8B04B" stroke-width="2" stroke-dasharray="4 6"/>
+<line x1="590" y1="398" x2="590" y2="790" stroke="#E8B04B" stroke-width="2" stroke-dasharray="4 6"/>
+<rect x="526.0" y="158" width="128.0" height="24" rx="12" fill="#E8B04B"/>
+<text x="590" y="174" font-size="12" fill="#0E1A1F" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">THE BOUNDARY</text>
+<path id="l_app_fn" d="M180,288 L180,340" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_fn_gem" d="M180,432 L180,484" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_fn_ser" d="M288,386 L320,386" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_ser_web" d="M528,386 L652,386" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_spine_lab" d="M852,386 L868,386 Q876,386 876,378 L876,260 Q876,252 884,252 L900,252" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_spine_svc" d="M852,386 L900,386" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_spine_ob" d="M852,386 L868,386 Q876,386 876,394 L876,512 Q876,520 884,520 L900,520" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_lab_qa" d="M1160,252 L1220,252" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_svc_tri" d="M1160,386 L1220,386" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_ob_coord" d="M1160,520 L1220,520" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_drafts_person" d="M1368,588 L1368,640" fill="none" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<path id="l_return" d="M1030,556 L1030,718 Q1030,726 1022,726 L528,726" fill="none" stroke="#4CC38A" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#arrowGreen)"/>
+<path id="l_final" d="M320,726 L288,726" fill="none" stroke="#4CC38A" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#arrowGreen)"/>
+<defs>
+<path id="chainTop" d="M180,288 L180,340" fill="none" stroke="none"/>
+<path id="chainFn" d="M288,386 L320,386" fill="none" stroke="none"/>
+<path id="chainApp" d="M528,386 L652,386" fill="none" stroke="none"/>
+</defs>
+<text x="190" y="463" font-size="13" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">drafts</text>
+<text x="590" y="376" font-size="13" fill="#9DB4B0" font-weight="normal" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">signed events</text>
+<text x="1378" y="619" font-size="13" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">drafts only</text>
+<text x="790" y="716" font-size="13" fill="#9FD8BC" font-weight="normal" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">checklist ticks · counts only</text>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="1.5s" begin="0s" repeatCount="indefinite"><mpath href="#chainTop" xlink:href="#chainTop"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="1.5s" begin="-0.75s" repeatCount="indefinite"><mpath href="#chainFn" xlink:href="#chainFn"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="2s" begin="0s" repeatCount="indefinite"><mpath href="#chainApp" xlink:href="#chainApp"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="2s" begin="-1s" repeatCount="indefinite"><mpath href="#l_fn_gem" xlink:href="#l_fn_gem"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="6s" begin="-1s" repeatCount="indefinite"><mpath href="#l_spine_lab" xlink:href="#l_spine_lab"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="6s" begin="-3s" repeatCount="indefinite"><mpath href="#l_spine_svc" xlink:href="#l_spine_svc"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="6s" begin="-4.5s" repeatCount="indefinite"><mpath href="#l_spine_ob" xlink:href="#l_spine_ob"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="3s" begin="-0.5s" repeatCount="indefinite"><mpath href="#l_lab_qa" xlink:href="#l_lab_qa"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="3s" begin="-2s" repeatCount="indefinite"><mpath href="#l_svc_tri" xlink:href="#l_svc_tri"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="3s" begin="-2.5s" repeatCount="indefinite"><mpath href="#l_ob_coord" xlink:href="#l_ob_coord"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#7FE0D3"><animateMotion dur="2s" begin="-1.5s" repeatCount="indefinite"><mpath href="#l_drafts_person" xlink:href="#l_drafts_person"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#4CC38A"><animateMotion dur="6s" begin="0s" repeatCount="indefinite"><mpath href="#l_return" xlink:href="#l_return"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#4CC38A"><animateMotion dur="6s" begin="-3s" repeatCount="indefinite"><mpath href="#l_return" xlink:href="#l_return"/></animateMotion></circle>
+<circle class="dots" r="4" fill="#4CC38A"><animateMotion dur="1.5s" begin="-0.7s" repeatCount="indefinite"><mpath href="#l_final" xlink:href="#l_final"/></animateMotion></circle>
+<line x1="64" y1="838" x2="94" y2="838" stroke="#5FB3AA" stroke-width="2.5"/>
+<text x="104" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Flow</text>
+<line x1="165.6" y1="838" x2="195.6" y2="838" stroke="#4CC38A" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="205.6" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Return</text>
+<rect x="282.0" y="832" width="30" height="12" rx="3" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="322.0" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">AI draft</text>
+<rect x="413.2" y="832" width="30" height="12" rx="3" fill="#12352A" stroke="#4CC38A" stroke-width="2"/>
+<text x="453.2" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">A person decides</text>
+<text x="64" y="868" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">Everything clinical stays in Firebase. Only references, stages and counts cross, signed.</text>
+</svg>

@@ -304,6 +304,10 @@ class AnalyticsService {
   Future<void> logAlertRedraftRequested() =>
       _guard(() => _analytics.logEvent(name: 'alert_redraft_requested'));
 
+  /// The response checklist was refreshed or retried by hand: no alert id.
+  Future<void> logChecklistProgressRefreshed() =>
+      _guard(() => _analytics.logEvent(name: 'checklist_progress_refreshed'));
+
   Future<void> logCaseNotesSaved() =>
       _guard(() => _analytics.logEvent(name: 'case_notes_saved'));
 

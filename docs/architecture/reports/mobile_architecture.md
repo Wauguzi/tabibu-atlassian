@@ -7,15 +7,17 @@
 > [`mobile_design_system.md`](../../design/reports/mobile_design_system.md)
 > for the visual layer, [`ai_preread_service.md`](./ai_preread_service.md)
 > for the AI jobs, [`notifications_engine.md`](./notifications_engine.md)
-> for the inbox and push, and
-> [`outbreak_alert_engine.md`](./outbreak_alert_engine.md) for alerts.
+> for the inbox and push,
+> [`outbreak_alert_engine.md`](./outbreak_alert_engine.md) for alerts, and
+> [`atlassian_bridge.md`](./atlassian_bridge.md) for the Forge app that mirrors
+> Tabibu's work into Jira, Jira Service Management and Confluence.
 
 | Field | Value |
 |---|---|
 | Platform | Flutter: Android (the APK in the entry) and iOS; 3 build flavors. The code also builds for the web, which this entry does not ship |
 | Owner | Theo — CTO, Mobile Engineer |
 | Status | Draft — the target architecture; §4 and §16 say what exists today |
-| Last reviewed | 2026-11-28 |
+| Last reviewed | 2026-12-19 |
 | Reviewed by | Theo |
 
 ## 1. Purpose
@@ -216,7 +218,10 @@ Bloc, enforced by `bloc_lint` in CI. The rules:
    in the one `MultiBlocProvider` around `App`; a feature bloc joins that
    list, never a screen's own provider. A screen that keeps local state
    derived from a bloc seeds it from `bloc.state` on build rather than
-   waiting for an emission that may never come.
+   waiting for an emission that may never come. One exception:
+   `ChecklistProgressBloc` is provided by the Alert sent screen itself,
+   because it watches one alert's signal and dies with that screen,
+   instead of outliving it from the root.
 
 **UI consumers.** Use the narrowest widget for the job:
 
@@ -227,7 +232,7 @@ Bloc, enforced by `bloc_lint` in CI. The rules:
 | `BlocListener` | Side effects only: navigation, snackbars, haptics |
 | `BlocConsumer` | Both, on the same bloc. The listener still matches concrete states only |
 
-A `RefreshIndicator`'s `onRefresh` awaits the bloc leaving its loading state.
+A `TabibuRefresh`'s `onRefresh` awaits the bloc leaving its loading state.
 Returning as soon as the event is added retracts the spinner before anything
 changed.
 
@@ -619,6 +624,8 @@ its role reads nothing.
 | `alertSignals/{diseaseId}_{countyId}_{epiWeek}`, `alerts/{a}` | The detector's signal, and the working alert | Alert approvers | None (S-4) |
 | `publicAlerts/{a}`, `publicAlerts/{a}/doctor/brief` | The approved patient notice; the clinician brief | Approvers and clinicians; a patient once released to patients. The brief: approvers, doctors and pathologists | None |
 | `alertDeliveries/{a}`, `alertApprovers/{uid}`, `demoAccounts/{uid}` | The delivery job, the approver registry (and its push tokens), the demo accounts | Nobody | None |
+| `alertChecklistSignals/{alertUid}` | The last checklist tick time for an alert, set by the write-back endpoint | Alert approvers | None |
+| `atlassianWriteBacks/{w}`, `atlassianInstallations/{i}` | Checklist counts and QA outcomes from Atlassian; paired sites | Nobody | None |
 | `rateCounters/{key}`, `messageQuotas/{uid}` | Race-safe caps on shares, MDTs, reissues and transcriptions; message and voice-note quotas | Nobody | None |
 | `orderCounters/…`, `orderNumbers/{n}`, `counterMarks/{…}`, `linkJobs/{patientId}` | Order-number minting, the counter guard, account-link progress | Nobody | None |
 
@@ -1067,3 +1074,4 @@ to see. Greptile is pointed at this section.
 | Date | Change | Author |
 |---|---|---|
 | 2026-11-28 | Crafted for this repository. | Theo |
+| 2026-12-19 | Pull-to-refresh names `TabibuRefresh`; the checklist signal and Atlassian collections join §6.3. | Theo |

@@ -32,8 +32,8 @@ test('firestore.indexes.json has the required keys on every entry', () => {
   assert.ok(Array.isArray(doc.fieldOverrides));
   assert.equal(
     doc.indexes.length,
-    45,
-    'I-1..I-40 plus patients phone+dob plus publicAlerts/messages synthetic shapes',
+    46,
+    'I-1..I-40 plus patients phone+dob plus publicAlerts/messages synthetic shapes plus alerts recently decided',
   );
   for (const idx of doc.indexes) {
     assert.equal(typeof idx.collectionGroup, 'string');

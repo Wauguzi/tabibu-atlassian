@@ -82,12 +82,16 @@ class _SearchFieldState extends State<SearchField> {
           horizontal: AppSpacing.md,
           vertical: AppSpacing.md,
         ),
-        prefixIcon: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.md),
-          child: AssetIcon(
-            Assets.icons.searchRoundedIcon,
-            size: 22,
-            color: iconColor,
+        // Decorative: the hint already names the field, and an unlabelled
+        // image node here goes stale when the field unmounts and remounts.
+        prefixIcon: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.md),
+            child: AssetIcon(
+              Assets.icons.searchRoundedIcon,
+              size: 22,
+              color: iconColor,
+            ),
           ),
         ),
         prefixIconConstraints: const BoxConstraints(minWidth: 54),

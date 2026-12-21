@@ -121,13 +121,17 @@ NotificationModel _request(String uid, {String status = 'Unread'}) =>
       status: status,
     );
 
-AlertModel _alert(String uid, String drafted, {String county = 'Embakasi'}) =>
-    AlertModel(
-      uid: uid,
-      status: 'Draft',
-      countyName: county,
-      draftedAt: drafted,
-    );
+AlertModel _alert(
+  String uid,
+  String drafted, {
+  String county = 'Embakasi',
+  String status = 'Draft',
+}) => AlertModel(
+  uid: uid,
+  status: status,
+  countyName: county,
+  draftedAt: drafted,
+);
 
 void main() {
   group('DoctorHomeScreen', () {
@@ -152,6 +156,7 @@ void main() {
       List<AppointmentModel> appointments = const [],
       List<CaseModel> cases = const [],
       List<AlertModel> queue = const [],
+      List<AlertModel> recent = const [],
       NotificationsState? inbox,
       bool offline = false,
     }) {
@@ -166,7 +171,7 @@ void main() {
       ).thenReturn(CasesLoadSuccess(cases: cases, offline: offline));
       when(
         () => blocs.alertReview.state,
-      ).thenReturn(AlertReviewLoadSuccess(queue: queue));
+      ).thenReturn(AlertReviewLoadSuccess(queue: queue, recent: recent));
     }
 
     GoRouter router() {
@@ -202,6 +207,11 @@ void main() {
             path: '/doctor/alert/:alertUid',
             builder: (_, state) =>
                 Text('stub alert ${state.pathParameters['alertUid']}'),
+          ),
+          GoRoute(
+            path: '/doctor/alert/:alertUid/sent',
+            builder: (_, state) =>
+                Text('stub sent ${state.pathParameters['alertUid']}'),
           ),
         ],
       );
@@ -607,6 +617,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('stub alert alert-old'), findsOneWidget);
+    });
+
+    testWidgets('an approver with an empty queue and a recent alert sees '
+        'the last-sent tile, and it opens the sent screen', (tester) async {
+      when(
+        () => authBloc.state,
+      ).thenReturn(SignInSuccess(session: _session(approver: true)));
+      _useTallSurface(tester);
+      stub(
+        cases: [_case(uid: 'case-1')],
+        recent: [
+          _alert(
+            'alert-sent',
+            '2026-10-31T08:00:00Z',
+            county: 'Nairobi',
+            status: 'Approved',
+          ),
+        ],
+      );
+      await pumpScreen(tester);
+
+      expect(find.byType(ShortcutBento), findsOneWidget);
+      expect(find.text('Health alerts'), findsOneWidget);
+      expect(find.text('Alert to approve'), findsNothing);
+      expect(find.text('Last sent · Nairobi'), findsOneWidget);
+      expect(find.text('1 new'), findsNothing);
+
+      await tester.tap(find.text('Health alerts'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('stub sent alert-sent'), findsOneWidget);
     });
 
     testWidgets('an approver with an empty queue gets no alert tile', (

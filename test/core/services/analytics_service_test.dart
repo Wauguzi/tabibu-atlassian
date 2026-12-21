@@ -150,6 +150,20 @@ void main() {
     expect(captured, isNull);
   });
 
+  test('a checklist refresh carries nothing about the alert', () async {
+    await analytics.logChecklistProgressRefreshed();
+
+    final captured =
+        verify(
+              () => firebase.logEvent(
+                name: 'checklist_progress_refreshed',
+                parameters: captureAny(named: 'parameters'),
+              ),
+            ).captured.single
+            as Map<String, Object?>?;
+    expect(captured, isNull);
+  });
+
   test('an explanation retry carries its language only', () async {
     await analytics.logExplanationRetried(language: 'sw');
 

@@ -1,6 +1,7 @@
 // cspell:ignore Ongezeko kila mwenye homa chandarua kilichotibiwa
 import 'dart:async';
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -968,6 +969,51 @@ void main() {
           expect(find.byType(MoreButton), findsNothing);
         });
       }
+
+      for (final status in ['Approved', 'Delivered']) {
+        testWidgets('a $status alert lands on the sent screen', (tester) async {
+          mockState(AlertReviewLoadSuccess(current: _alert(status: status)));
+          await pumpScreen(tester);
+          await settleDecision(tester);
+
+          expect(find.text('stub sent a1'), findsOneWidget);
+          expect(find.byType(AlertReviewScreen), findsNothing);
+          expect(find.text(l10n.errorDataNotFound), findsNothing);
+        });
+      }
+
+      testWidgets('approved states in one frame redirect to the sent '
+          'screen once', (tester) async {
+        final approved = _alert(status: 'Approved');
+        whenListen(
+          mockBloc,
+          Stream.fromIterable([
+            AlertReviewLoadInProgress(current: approved),
+            AlertReviewLoadSuccess(current: approved),
+          ]),
+          initialState: const AlertReviewInitial(),
+        );
+        await pumpScreen(tester);
+        // The states arrive on a stream, a frame after the first build, so
+        // the replacement's transition starts a frame later too.
+        await tester.pump();
+        await settleDecision(tester);
+        await settleDecision(tester);
+
+        expect(find.text('stub sent a1'), findsOneWidget);
+        expect(find.byType(AlertReviewScreen), findsNothing);
+      });
+
+      testWidgets('a Rejected alert still shows the empty state', (
+        tester,
+      ) async {
+        mockState(AlertReviewLoadSuccess(current: _alert(status: 'Rejected')));
+        await pumpScreen(tester);
+
+        expect(find.byType(AlertReviewScreen), findsOneWidget);
+        expect(find.text('stub sent a1'), findsNothing);
+        expect(find.text(l10n.errorDataNotFound), findsOneWidget);
+      });
 
       testWidgets('an alert missing a draft key cannot be approved', (
         tester,

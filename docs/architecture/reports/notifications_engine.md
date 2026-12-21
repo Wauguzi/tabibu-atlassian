@@ -10,7 +10,7 @@
 |---|---|
 | Owner | Theo — CTO, Mobile Engineer |
 | Status | Live: the inbox and the foreground banner on both platforms; pushes on Android, and on iOS when the build's signing team carries the push entitlement |
-| Last reviewed | 2026-11-28 |
+| Last reviewed | 2026-12-19 |
 | Collection | `notifications` (top level) |
 | Packages | `firebase_messaging`, `flutter_local_notifications` |
 
@@ -207,7 +207,10 @@ render without the ARB bundle. Rows also carry `templateKey` and
 **current** language, so switching to Swahili does not leave an English
 inbox behind. `NotificationTemplate` is an enum and the copy function's
 `switch` is exhaustive, so adding a kind without its copy is a compile error.
-Cloud Functions compose push text in the recipient's stored language.
+One exception: delivered-alert rows carry only `diseaseId` and `countyId`,
+so they keep the server's copy, which resolved the names, instead of
+re-rendering with blanks. Cloud Functions compose push text in the
+recipient's stored language.
 
 ## 7. Delivery surfaces
 
@@ -242,7 +245,9 @@ role shell and on resume, and closes on background and sign-out (see
 
 **Tapping** a banner or push hands the payload, the row's `uid`, to one
 `NotificationTapHandler`, which marks the row read and routes to its
-`metadata.deepLink` through the typed router, which validates the path. A cold-start
+`metadata.deepLink` through the typed router, which validates the path. A
+delivered health alert's deep link opens the Alert sent screen for an
+approver, and nowhere else. A cold-start
 payload is read once, after the `DecisionRoute` resolves.
 
 **Release builds keep the notification icon.** It is looked up by name, so
@@ -268,3 +273,4 @@ bloc and screen.
 | Date | Change | Author |
 |---|---|---|
 | 2026-11-28 | Crafted for this repository. | Theo |
+| 2026-12-19 | Delivered-alert rows keep the server copy; their deep link opens Alert sent for an approver. | Theo |

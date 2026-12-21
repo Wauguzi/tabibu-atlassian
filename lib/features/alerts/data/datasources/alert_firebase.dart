@@ -6,6 +6,7 @@ import 'package:logger/logger.dart';
 import 'package:tabibu/core/constants/enums.dart';
 import 'package:tabibu/features/alerts/data/models/alert_clinician_brief_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_model.dart';
+import 'package:tabibu/features/alerts/data/models/checklist_progress_model.dart';
 import 'package:tabibu/features/alerts/data/models/public_alert_model.dart';
 
 /// Approver callables and public-alert reads. No caching.
@@ -68,6 +69,40 @@ class AlertFirebase {
         ];
       });
 
+  /// The latest decided alerts, newest first, for the approver's home tile.
+  /// The status filter runs in the query, before the limit, so rejections
+  /// cannot empty the tile; it needs the (status, decidedAt desc) index.
+  Future<List<AlertModel>> fetchRecentlyDecided() => _guard(
+    'Recently decided alerts',
+    () async {
+      final snap = await _alerts
+          .where(
+            'status',
+            whereIn: [AlertStatus.approved.value, AlertStatus.delivered.value],
+          )
+          .orderBy('decidedAt', descending: true)
+          .limit(10)
+          .get(_server);
+      return [
+        for (final doc in snap.docs)
+          AlertModel.fromJson({'uid': doc.id, ...doc.data()}),
+      ].where((alert) => alert.isApprovedOrDelivered).toList();
+    },
+  );
+
+  /// The last checklist tick time for one alert, live from its signal doc.
+  /// A missing doc gives an empty string; errors map like [_guard]'s.
+  Stream<String> watchChecklistSignal(String alertUid) => _firestore
+      .collection('alertChecklistSignals')
+      .doc(alertUid)
+      .snapshots()
+      .map((snap) {
+        final data = snap.data();
+        final at = data?['at'];
+        return at is String ? at : '';
+      })
+      .handleError((Object e, StackTrace _) => throw _toAppError(e));
+
   /// One working alert by id, server source.
   Future<AlertModel?> fetchAlert(String alertUid) =>
       _guard('Fetch alert', () async {
@@ -103,6 +138,15 @@ class AlertFirebase {
         'Request alert draft',
         () => _call('requestAlertDraft', {'alertUid': alertUid}),
       );
+
+  /// How far the county team has got through the response checklist in Jira.
+  Future<ChecklistProgressModel> fetchChecklistProgress(String alertUid) =>
+      _guard('Checklist progress', () async {
+        final raw = await _call('atlassianChecklistProgress', {
+          'alertUid': alertUid,
+        });
+        return ChecklistProgressModel.fromJson(raw);
+      });
 
   /// Patient delta: county, released, and this account's synthetic flag.
   /// A non-demo read of a synthetic row is denied, and one denied row fails

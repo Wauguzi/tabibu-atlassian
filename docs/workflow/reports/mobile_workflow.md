@@ -15,7 +15,7 @@
 | Parent department | Technology |
 | Owner | Theo — CTO, Mobile Engineer |
 | Status | Living |
-| Last reviewed | 2026-11-28 |
+| Last reviewed | 2026-12-19 |
 
 ## 1. Mission & scope
 
@@ -174,7 +174,7 @@ A change is done when, in order:
 1. It follows existing codebase patterns.
 2. `make fmt` has been run, and `make analyze`, `make bloc-lint`,
    `make spell` and `make secrets` are clean (`make licenses` too, when
-   dependencies changed).
+   dependencies changed; `make forge-check` too, when `forge/` changed).
 3. `make test` passes.
 4. For a UI change: tested live, on the golden path and the edge cases, at
    1.0x and 2.0x text scale, in English and Swahili, light and dark.
@@ -255,3 +255,4 @@ the rest keep the build honest.
 | Date | Change | Author |
 |---|---|---|
 | 2026-11-28 | Crafted for this repository. | Theo |
+| 2026-12-19 | Definition of done runs `make forge-check` when `forge/` changed. | Theo |

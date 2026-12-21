@@ -16,20 +16,21 @@ function secretsOf(fn: unknown): string[] {
 }
 
 describe('index secret bindings', () => {
-  it('binds a secret only on the share-code functions', () => {
-    const bound: string[] = [];
+  it('binds each secret only on the functions that need it', () => {
+    const bound: Record<string, string[]> = {};
     for (const [name, fn] of Object.entries(fns)) {
-      if (secretsOf(fn).length > 0) bound.push(name);
+      if (secretsOf(fn).length > 0) bound[name] = secretsOf(fn);
     }
-    assert.deepEqual(bound.sort(), [
-      'createShareCode',
-      'redeemShareCode',
-      'reissueShareCode',
-      'signReport',
-    ]);
-    for (const name of bound) {
-      assert.deepEqual(secretsOf((fns as Record<string, unknown>)[name]), ['SHARE_CODE_KEY']);
-    }
+    assert.deepEqual(bound, {
+      atlassianChecklistProgress: ['ATLASSIAN_REF_KEY'],
+      atlassianRemote: ['ATLASSIAN_REF_KEY'],
+      atlassianOnCaseWritten: ['ATLASSIAN_REF_KEY'],
+      atlassianOnPublicAlertWritten: ['ATLASSIAN_REF_KEY'],
+      createShareCode: ['SHARE_CODE_KEY'],
+      redeemShareCode: ['SHARE_CODE_KEY'],
+      reissueShareCode: ['SHARE_CODE_KEY'],
+      signReport: ['SHARE_CODE_KEY'],
+    });
   });
 
   it('exposes recordSymptomTranscript with no secret', () => {

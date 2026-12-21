@@ -1,0 +1,102 @@
+[
+  {
+    "id": "anthrax",
+    "name": "Anthrax",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "chikungunya",
+    "name": "Chikungunya",
+    "reportingCategory": "Weekly"
+  },
+  {
+    "id": "cholera",
+    "name": "Cholera",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "crimean_congo_haemorrhagic_fever",
+    "name": "Crimean-Congo haemorrhagic fever",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "dengue",
+    "name": "Dengue",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "ebola_virus_disease",
+    "name": "Ebola virus disease",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "influenza_new_subtype",
+    "name": "Human influenza, new subtype",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "lassa_fever",
+    "name": "Lassa fever",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "malaria",
+    "name": "Malaria",
+    "reportingCategory": "Weekly"
+  },
+  {
+    "id": "marburg_virus_disease",
+    "name": "Marburg virus disease",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "measles",
+    "name": "Measles",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "meningococcal_meningitis",
+    "name": "Meningococcal / bacterial meningitis",
+    "reportingCategory": "Weekly"
+  },
+  {
+    "id": "mpox",
+    "name": "Mpox",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "plague",
+    "name": "Plague",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "poliomyelitis",
+    "name": "Poliomyelitis / AFP",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "rift_valley_fever",
+    "name": "Rift Valley fever",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "sars_covid19",
+    "name": "SARS / COVID-19",
+    "reportingCategory": "Immediate"
+  },
+  {
+    "id": "shigella_dysentery",
+    "name": "Shigella dysentery (bloody diarrhoea)",
+    "reportingCategory": "Weekly"
+  },
+  {
+    "id": "typhoid_fever",
+    "name": "Typhoid fever",
+    "reportingCategory": "Weekly"
+  },
+  {
+    "id": "yellow_fever",
+    "name": "Yellow fever",
+    "reportingCategory": "Immediate"
+  }
+]

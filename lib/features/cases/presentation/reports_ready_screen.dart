@@ -87,8 +87,7 @@ class _ReportsReadyScreenState extends State<ReportsReadyScreen> {
         state.cases.isEmpty;
 
     final body = SafeArea(
-      child: RefreshIndicator.adaptive(
-        color: Theme.of(context).colorScheme.primary,
+      child: TabibuRefresh(
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

@@ -63,7 +63,7 @@ void main() {
   ) async {
     await pump(tester, [one], asked: <String>[]);
 
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(TabibuSpinner), findsNothing);
   });
 
   testWidgets('a tapped slide opens edge to edge, not floating', (

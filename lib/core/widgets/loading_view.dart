@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tabibu/core/widgets/tabibu_spinner.dart';
 
 /// A centred loading spinner with its announcement.
 class LoadingView extends StatelessWidget {
@@ -8,14 +9,11 @@ class LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Semantics(
         label: semanticLabel,
         excludeSemantics: true,
-        child: CircularProgressIndicator.adaptive(
-          valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
-        ),
+        child: const TabibuSpinner(),
       ),
     );
   }

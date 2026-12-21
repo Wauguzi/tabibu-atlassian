@@ -43,6 +43,7 @@ Numbers are zero-padded and sequential from `0001`, separately for each type.
 | Report | Date | CRQ | Status |
 |---|---|---|---|
 | [UAT-ITR-0001](./UAT-ITR-0001-three-roles-end-to-end-2026-12-18.md) | 2026-12-18 | CRQ-0001 | ✅ Pass |
+| [UAT-ITR-0002](./UAT-ITR-0002-atlassian-bridge-2026-12-19.md) | 2026-12-19 | CRQ-0002 | ⚠️ In progress |
 
 ## Evaluation reports
 

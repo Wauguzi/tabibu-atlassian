@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>The services loop · Jira Service Management, Rovo</title>
+<desc>A patient asks; staff answer. The AI suggestion is never the reply.</desc>
+
+<defs>
+<marker id="arrowFlow" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#5FB3AA"/></marker>
+<marker id="arrowGreen" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#4CC38A"/></marker>
+<marker id="arrowAmber" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="14" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#E8B04B"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="900" rx="24" fill="#0E1A1F"/>
+
+<text x="64" y="76" font-size="30" fill="#F2F7F6" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">The services loop · Jira Service Management, Rovo</text>
+<text x="64" y="106" font-size="16" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">A patient asks; staff answer. The AI suggestion is never the reply.</text>
+<g transform="translate(0,130)">
+<circle cx="122" cy="264" r="14" fill="#1E6B66"/>
+<text x="122" y="269" font-size="14" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">1</text>
+<rect x="92" y="300" width="300" height="92" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="112" y="334" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Patient request</text>
+<text x="112" y="356" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">from the demo county</text>
+<line x1="400" y1="346" x2="464" y2="346" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<circle cx="494" cy="264" r="14" fill="#1E6B66"/>
+<text x="494" y="269" font-size="14" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">2</text>
+<rect x="464" y="300" width="300" height="92" rx="14" fill="#16262C" stroke="#2B4148" stroke-width="1.5"/>
+<text x="484" y="334" font-size="17" fill="#F2F7F6" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Service request</text>
+<text x="484" y="356" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Patient Services</text>
+<text x="484" y="376" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">its own request type</text>
+<rect x="711.0" y="290" width="37.0" height="20" rx="10" fill="#0C66E4"/>
+<text x="729.5" y="304" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">JSM</text>
+<line x1="772" y1="346" x2="836" y2="346" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<circle cx="866" cy="264" r="14" fill="#1E6B66"/>
+<text x="866" y="269" font-size="14" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">3</text>
+<rect x="836" y="300" width="300" height="92" rx="14" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="856" y="334" font-size="17" fill="#C9B8FF" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Triage suggests</text>
+<text x="856" y="356" font-size="14" fill="#A99CC9" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">internal note, AI</text>
+<rect x="1076.0" y="290" width="44.0" height="20" rx="10" fill="#6E5DC6"/>
+<text x="1098.0" y="304" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Rovo</text>
+<line x1="1144" y1="346" x2="1208" y2="346" stroke="#5FB3AA" stroke-width="2" marker-end="url(#arrowFlow)"/>
+<circle cx="1238" cy="264" r="14" fill="#1E6B66"/>
+<text x="1238" y="269" font-size="14" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">4</text>
+<rect x="1208" y="300" width="300" height="92" rx="14" fill="#12352A" stroke="#4CC38A" stroke-width="2"/>
+<text x="1228" y="334" font-size="17" fill="#DFF7EA" font-weight="600" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Staff member replies</text>
+<text x="1228" y="356" font-size="14" fill="#9FD8BC" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">the patient sees only this</text>
+<rect x="1455.0" y="290" width="37.0" height="20" rx="10" fill="#0C66E4"/>
+<text x="1473.5" y="304" font-size="12" fill="#FFFFFF" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">JSM</text>
+</g>
+<line x1="64" y1="838" x2="94" y2="838" stroke="#5FB3AA" stroke-width="2.5"/>
+<text x="104" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Flow</text>
+<g transform="translate(-116.4,0)">
+<rect x="282.0" y="832" width="30" height="12" rx="3" fill="#221C33" stroke="#9B86D9" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="322.0" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">AI draft</text>
+<rect x="413.2" y="832" width="30" height="12" rx="3" fill="#12352A" stroke="#4CC38A" stroke-width="2"/>
+<text x="453.2" y="843" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">A person decides</text>
+</g>
+<text x="64" y="868" font-size="14" fill="#9DB4B0" font-weight="normal" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-style="italic">The suggested reply is an internal comment; a staff member reads it before writing to the patient.</text>
+</svg>

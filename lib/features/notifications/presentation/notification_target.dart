@@ -36,6 +36,9 @@ GoRouteData? notificationTarget(String deepLink, RoleHelper roles) {
       caseUid: id,
     ),
     ('alerts', 2, .patient) => HealthNoticeRoute(alertUid: id),
+    ('alerts', 2, .doctor) when roles.canApproveAlerts => AlertSentRoute(
+      alertUid: id,
+    ),
     // A message opens its conversation, which loads itself on open: an
     // appointment chat by its appointment, a consult by its id. A case chat
     // has no screen of its own yet.

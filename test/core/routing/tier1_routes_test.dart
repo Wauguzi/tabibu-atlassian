@@ -2,6 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tabibu/core/helpers/get_it_helper.dart';
 import 'package:tabibu/core/helpers/reference_data_helper.dart';
+import 'package:tabibu/core/services/analytics_service.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
+import 'package:tabibu/features/alerts/data/datasources/alert_firebase.dart';
+import 'package:tabibu/features/alerts/data/models/checklist_progress_model.dart';
 import 'package:tabibu/features/alerts/presentation/alert_review_screen.dart';
 import 'package:tabibu/features/alerts/presentation/alert_sent_screen.dart';
 import 'package:tabibu/features/alerts/presentation/health_notice_screen.dart';
@@ -35,6 +39,10 @@ import '../../helpers/helpers.dart';
 class _MockReferenceData extends Mock implements ReferenceDataHelper {}
 
 class _MockPrereadStorage extends Mock implements PrereadStorage {}
+
+class _MockAlerts extends Mock implements AlertFirebase {}
+
+class _MockAnalytics extends Mock implements AnalyticsService {}
 
 void main() {
   final patient = RoleSessions.patient;
@@ -83,14 +91,24 @@ void main() {
       when(reference.activeLabTests).thenAnswer((_) async => []);
       when(reference.labTestTypes).thenAnswer((_) async => []);
       when(reference.insurers).thenAnswer((_) async => []);
+      final alerts = _MockAlerts();
+      when(
+        () => alerts.fetchChecklistProgress(any()),
+      ).thenAnswer((_) async => const ChecklistProgressModel());
+      final analytics = _MockAnalytics();
+      when(analytics.logChecklistProgressRefreshed).thenAnswer((_) async {});
       getIt
         ..registerSingleton<ReferenceDataHelper>(reference)
-        ..registerSingleton<PrereadStorage>(_MockPrereadStorage());
+        ..registerSingleton<PrereadStorage>(_MockPrereadStorage())
+        ..registerFactory<ChecklistProgressBloc>(
+          () => ChecklistProgressBloc(alerts, analytics: analytics),
+        );
     });
 
     tearDown(() async {
       await getIt.unregister<ReferenceDataHelper>();
       await getIt.unregister<PrereadStorage>();
+      await getIt.unregister<ChecklistProgressBloc>();
     });
 
     for (final (location, session, screen) in routes) {

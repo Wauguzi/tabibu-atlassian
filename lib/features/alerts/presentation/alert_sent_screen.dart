@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,16 +14,48 @@ import 'package:tabibu/core/utils/nairobi_time.dart';
 import 'package:tabibu/core/widgets/widgets.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_bloc.dart';
 import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_event.dart';
+import 'package:tabibu/features/alerts/blocs/alert_review_bloc/alert_review_state.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_bloc.dart';
+import 'package:tabibu/features/alerts/blocs/checklist_progress_bloc/checklist_progress_event.dart';
 import 'package:tabibu/features/alerts/data/alert_text_render.dart';
 import 'package:tabibu/features/alerts/data/models/alert_model.dart';
 import 'package:tabibu/features/alerts/data/models/alert_text_model.dart';
 import 'package:tabibu/features/alerts/data/models/notifiable_disease_model.dart';
 import 'package:tabibu/features/alerts/presentation/widgets/alert_demo_pill.dart';
 import 'package:tabibu/features/alerts/presentation/widgets/alert_draft_card.dart';
+import 'package:tabibu/features/alerts/presentation/widgets/checklist_progress_section.dart';
 import 'package:tabibu/features/auth/blocs/auth_bloc/auth_bloc.dart';
 import 'package:tabibu/features/auth/data/models/auth_session.dart';
 import 'package:tabibu/gen/assets.gen.dart';
 import 'package:tabibu/l10n/l10n.dart';
+
+/// Which words the sent screen can honestly say, from the stored alert.
+enum AlertSentCopy {
+  inProgress,
+  inProgressToClinicians,
+  sentToAll,
+  sentToClinicians,
+  stopped,
+}
+
+/// Maps the stored delivery state to its words. Delivery reads its own
+/// record, which the alert does not carry, so before delivery finishes the
+/// words say where it goes, never that it is under way: true when held too.
+AlertSentCopy alertSentCopyFor(AlertModel alert) {
+  if (alert.statusValue != .delivered) {
+    return alert.audienceValue == .cliniciansOnly
+        ? .inProgressToClinicians
+        : .inProgress;
+  }
+  if (alert.evidenceRetracted) return .stopped;
+  if (alert.deliveredTo == 'CliniciansOnly') {
+    // A then-patients alert can only finish doctors-only by stopping.
+    return alert.audienceValue == .cliniciansThenPatients
+        ? .stopped
+        : .sentToClinicians;
+  }
+  return .sentToAll;
+}
 
 /// D-ALERT-SENT. What the approver approved: the approved text, the area
 /// and when. It replaces the review, so system back goes to the
@@ -38,6 +72,7 @@ class AlertSentScreen extends StatefulWidget {
 
 class _AlertSentScreenState extends State<AlertSentScreen> {
   late final bool _canApprove;
+  late final ChecklistProgressBloc _checklistBloc;
 
   late final Future<List<NotifiableDiseaseModel>> _register = _loadRegister();
 
@@ -57,17 +92,43 @@ class _AlertSentScreenState extends State<AlertSentScreen> {
     _canApprove =
         session is PractitionerSession && session.roles.canApproveAlerts;
     final bloc = context.read<AlertReviewBloc>();
-    if (_canApprove && bloc.state.current?.uid != widget.alertUid) {
+    if (_canApprove) {
+      // Always re-read: a held copy may predate a stop or a hold.
       bloc.add(AlertReviewOpened(alertUid: widget.alertUid));
     }
+    _checklistBloc = getIt<ChecklistProgressBloc>();
+    if (_canApprove) {
+      _checklistBloc.add(ChecklistProgressRequested(alertUid: widget.alertUid));
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_checklistBloc.close());
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_canApprove) return const SizedBox.shrink();
+    return BlocProvider.value(
+      value: _checklistBloc,
+      child: _SentView(alertUid: widget.alertUid, register: _register),
+    );
+  }
+}
+
+class _SentView extends StatelessWidget {
+  const _SentView({required this.alertUid, required this.register});
+
+  final String alertUid;
+  final Future<List<NotifiableDiseaseModel>> register;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = context.watch<AlertReviewBloc>().state;
-    final alert = state.current?.uid == widget.alertUid ? state.current : null;
+    final alert = state.current?.uid == alertUid ? state.current : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -76,12 +137,30 @@ class _AlertSentScreenState extends State<AlertSentScreen> {
       child: Scaffold(
         body: SafeArea(
           child: alert == null
-              ? LoadingView(semanticLabel: l10n.alertReviewSentTitle)
+              ? switch (state) {
+                  AlertReviewLoadFailure(:final error) => Padding(
+                    padding: const EdgeInsets.all(AppSpacing.screenMargin),
+                    child: Center(
+                      child: EmptyState(
+                        title: error.description(l10n),
+                        actions: [
+                          TabibuButton.secondary(
+                            label: l10n.commonRetry,
+                            onTap: () => context.read<AlertReviewBloc>().add(
+                              AlertReviewOpened(alertUid: alertUid),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  _ => LoadingView(semanticLabel: l10n.alertReviewSentTitle),
+                }
               : Column(
                   crossAxisAlignment: .stretch,
                   children: [
                     Expanded(
-                      child: _Sent(alert: alert, register: _register),
+                      child: _Sent(alert: alert, register: register),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -119,6 +198,25 @@ class _Sent extends StatelessWidget {
     final when = decidedAt == null
         ? ''
         : DateFormat('d MMM, h:mm a', language).format(decidedAt);
+    final (headline, body) = switch (alertSentCopyFor(alert)) {
+      .inProgress => (l10n.alertReviewApprovedSent, l10n.alertReviewSentBody),
+      .inProgressToClinicians => (
+        l10n.alertReviewApprovedSent,
+        l10n.alertReviewSentBodyClinicians,
+      ),
+      .sentToAll => (
+        l10n.alertReviewDeliveredAllHeadline,
+        l10n.alertReviewDeliveredAllBody(alert.countyName),
+      ),
+      .sentToClinicians => (
+        l10n.alertReviewDeliveredCliniciansHeadline,
+        l10n.alertReviewDeliveredCliniciansBody,
+      ),
+      .stopped => (
+        l10n.alertReviewStoppedHeadline,
+        l10n.alertReviewStoppedBody,
+      ),
+    };
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenMargin,
@@ -131,14 +229,20 @@ class _Sent extends StatelessWidget {
           child: IconTile(icon: Assets.icons.shieldIcon, tone: .mint, size: .l),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(
-          l10n.alertReviewApprovedSent,
-          style: textTheme.displaySmall,
-          textAlign: .center,
-        ),
+        Text(headline, style: textTheme.displaySmall, textAlign: .center),
+        if (alert.decidedByName.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            l10n.alertReviewApprovedBy(alert.decidedByName),
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+            textAlign: .center,
+          ),
+        ],
         const SizedBox(height: AppSpacing.xs),
         Text(
-          l10n.alertReviewSentBody,
+          body,
           style: textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
           textAlign: .center,
         ),
@@ -160,6 +264,8 @@ class _Sent extends StatelessWidget {
             when: when,
           ),
         ),
+        const SizedBox(height: AppSpacing.xlg),
+        ChecklistProgressSection(alertUid: alert.uid),
       ],
     );
   }

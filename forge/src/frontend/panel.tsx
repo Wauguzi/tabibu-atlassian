@@ -1,0 +1,62 @@
+import ForgeReconciler, { Heading, Inline, Lozenge, Spinner, Stack, Text } from '@forge/react';
+import { invoke } from '@forge/bridge';
+import React, { useEffect, useState } from 'react';
+
+import { lastUpdateText, panelCopy } from './panel-copy';
+import { panelView, type PanelView } from './panel-view';
+
+type GetPanelResponse = { ok: true; property: unknown } | { ok: false };
+
+function Panel() {
+  const [view, setView] = useState<PanelView | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = (await invoke<GetPanelResponse>('getPanel')) as GetPanelResponse;
+        if (!cancelled) {
+          setView(res.ok ? panelView(res.property) : { kind: 'none' });
+        }
+      } catch {
+        if (!cancelled) {
+          setView({ kind: 'none' });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!view) {
+    return <Spinner />;
+  }
+
+  if (view.kind === 'none') {
+    return <Text>{panelCopy.notMirrored}</Text>;
+  }
+
+  return (
+    <Stack space="space.200">
+      <Inline space="space.100">
+        <Heading size="small">{view.title}</Heading>
+        {view.synthetic ? <Lozenge>{panelCopy.demoData}</Lozenge> : null}
+      </Inline>
+      <Text>{panelCopy.mirroredNote}</Text>
+      {view.timeline.length > 0 ? (
+        <Stack space="space.100">
+          {view.timeline.map((row, index) => (
+            <Text key={index}>{`${row.label}: ${row.when}`}</Text>
+          ))}
+        </Stack>
+      ) : (
+        <Text>{panelCopy.emptyTimeline}</Text>
+      )}
+      <Text color="color.text.subtle">{lastUpdateText(view.updated)}</Text>
+      <Text>{panelCopy.openInApp}</Text>
+    </Stack>
+  );
+}
+
+ForgeReconciler.render(<Panel />);

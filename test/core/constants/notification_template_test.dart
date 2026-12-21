@@ -202,6 +202,42 @@ void main() {
       }
     });
 
+    test('delivered alerts keep the server copy without the names', () {
+      const serverArgs = {'diseaseId': 'cholera', 'countyId': '42'};
+      const delivered = [
+        NotificationTemplate.alertDeliveredClinician,
+        NotificationTemplate.alertDeliveredPatient,
+        NotificationTemplate.alertDeliveredClinicianDemo,
+        NotificationTemplate.alertDeliveredPatientDemo,
+      ];
+      for (final template in delivered) {
+        expect(
+          template.keepsServerCopy(serverArgs),
+          isTrue,
+          reason: '$template',
+        );
+        expect(
+          template.keepsServerCopy(const {'disease': '', 'county': 'Kisumu'}),
+          isTrue,
+          reason: '$template empty disease',
+        );
+        expect(
+          template.keepsServerCopy(args),
+          isFalse,
+          reason: '$template named',
+        );
+      }
+      for (final template in NotificationTemplate.values) {
+        if (!delivered.contains(template)) {
+          expect(
+            template.keepsServerCopy(serverArgs),
+            isFalse,
+            reason: '$template',
+          );
+        }
+      }
+    });
+
     test('a missing count reads the singular line', () {
       expect(
         NotificationTemplate.messageReceived.body(en, const {}),

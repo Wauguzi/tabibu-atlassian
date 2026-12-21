@@ -103,8 +103,7 @@ class _FindDoctorScreenState extends State<FindDoctorScreen> {
     final showEmpty = loaded && state.visible.isEmpty;
 
     final body = SafeArea(
-      child: RefreshIndicator.adaptive(
-        color: Theme.of(context).colorScheme.primary,
+      child: TabibuRefresh(
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

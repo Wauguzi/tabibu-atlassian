@@ -3346,6 +3346,19 @@
     "@doctorHomeAlertTile": {
         "description": "Doctor home: alert tile title"
     },
+    "doctorHomeAlertTileSent": "Health alerts",
+    "@doctorHomeAlertTileSent": {
+        "description": "Doctor home: alert tile title when nothing is waiting to approve"
+    },
+    "doctorHomeAlertLastSent": "Last sent · {county}",
+    "@doctorHomeAlertLastSent": {
+        "description": "Doctor home: alert tile body when nothing is waiting, naming the newest sent alert's county",
+        "placeholders": {
+            "county": {
+                "type": "String"
+            }
+        }
+    },
     "doctorHomeAlertNew": "{count, plural, =1{1 new} other{{count} new}}",
     "@doctorHomeAlertNew": {
         "description": "Doctor home: alert tile chip with the awaiting count",
@@ -5725,13 +5738,135 @@
     "@alertReviewSentTitle": {
         "description": "Alert sent title"
     },
-    "alertReviewApprovedSent": "Approved and sent",
+    "alertReviewApprovedSent": "Approved",
     "@alertReviewApprovedSent": {
-        "description": "Alert sent headline"
+        "description": "Alert sent headline before delivery finishes; true whether delivery is running or held"
     },
-    "alertReviewSentBody": "Doctors were told first. Patients are being notified now.",
+    "alertReviewSentBody": "It goes to doctors first, then to patients.",
     "@alertReviewSentBody": {
-        "description": "Alert sent body"
+        "description": "Alert sent body before delivery finishes, for an alert to doctors then patients"
+    },
+    "alertReviewSentBodyClinicians": "It goes to doctors only.",
+    "@alertReviewSentBodyClinicians": {
+        "description": "Alert sent body before delivery finishes, for a doctors-only alert"
+    },
+    "alertReviewDeliveredAllHeadline": "Sent to doctors and patients",
+    "@alertReviewDeliveredAllHeadline": {
+        "description": "Alert sent headline when delivery reached everyone"
+    },
+    "alertReviewDeliveredAllBody": "Doctors and patients in {county} have been told.",
+    "@alertReviewDeliveredAllBody": {
+        "description": "Alert sent body when delivery reached everyone, naming the county",
+        "placeholders": {
+            "county": {
+                "type": "String"
+            }
+        }
+    },
+    "alertReviewDeliveredCliniciansHeadline": "Sent to doctors",
+    "@alertReviewDeliveredCliniciansHeadline": {
+        "description": "Alert sent headline for a doctors-only alert"
+    },
+    "alertReviewDeliveredCliniciansBody": "This alert was for doctors only.",
+    "@alertReviewDeliveredCliniciansBody": {
+        "description": "Alert sent body for a doctors-only alert"
+    },
+    "alertReviewStoppedHeadline": "Patient notice stopped",
+    "@alertReviewStoppedHeadline": {
+        "description": "Alert sent headline when the patient notice was stopped"
+    },
+    "alertReviewStoppedBody": "Doctors were told. The notice to patients was stopped because the evidence changed.",
+    "@alertReviewStoppedBody": {
+        "description": "Alert sent body when the patient notice was stopped"
+    },
+    "alertReviewApprovedBy": "Approved by {name}",
+    "@alertReviewApprovedBy": {
+        "description": "Alert sent line naming who approved the alert",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "checklistProgressTitle": "Response checklist",
+    "@checklistProgressTitle": {
+        "description": "Checklist section heading on the alert sent screen"
+    },
+    "checklistProgressNote": "Updated from Jira. The county team ticks the steps there.",
+    "@checklistProgressNote": {
+        "description": "Where the checklist progress comes from"
+    },
+    "checklistProgressDoneCount": "{doneCount} of {total} steps done",
+    "@checklistProgressDoneCount": {
+        "description": "How many IDSR response steps are ticked",
+        "placeholders": {
+            "doneCount": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "checklistProgressNoneTicked": "No steps ticked in Jira yet.",
+    "@checklistProgressNoneTicked": {
+        "description": "No checklist step has been ticked in Jira yet"
+    },
+    "checklistProgressLoadFailed": "The checklist could not be loaded.",
+    "@checklistProgressLoadFailed": {
+        "description": "The checklist section could not load its progress"
+    },
+    "checklistProgressRetry": "Retry",
+    "@checklistProgressRetry": {
+        "description": "Retry loading the checklist progress"
+    },
+    "checklistProgressRefresh": "Refresh",
+    "@checklistProgressRefresh": {
+        "description": "Reload the checklist progress from Jira"
+    },
+    "checklistStepVerifyConfirm": "Verify and confirm the outbreak or event",
+    "@checklistStepVerifyConfirm": {
+        "description": "IDSR response step: verify and confirm"
+    },
+    "checklistStepNotifyNextLevel": "Notify the next level and alert neighbouring counties",
+    "@checklistStepNotifyNextLevel": {
+        "description": "IDSR response step: notify the next level"
+    },
+    "checklistStepMobilizeRapidResponse": "Mobilize the rapid response team",
+    "@checklistStepMobilizeRapidResponse": {
+        "description": "IDSR response step: mobilize the rapid response team"
+    },
+    "checklistStepDefineSearchCases": "Define a case and search for additional cases",
+    "@checklistStepDefineSearchCases": {
+        "description": "IDSR response step: define a case and search"
+    },
+    "checklistStepLineList": "Keep a line list of the additional cases",
+    "@checklistStepLineList": {
+        "description": "IDSR response step: keep a line list"
+    },
+    "checklistStepAnalyseData": "Analyse the outbreak data by time, place and person",
+    "@checklistStepAnalyseData": {
+        "description": "IDSR response step: analyse the outbreak data"
+    },
+    "checklistStepControlMeasures": "Implement prevention and control measures",
+    "@checklistStepControlMeasures": {
+        "description": "IDSR response step: prevention and control measures"
+    },
+    "checklistStepIntensifySurveillance": "Maintain and intensify surveillance",
+    "@checklistStepIntensifySurveillance": {
+        "description": "IDSR response step: maintain and intensify surveillance"
+    },
+    "checklistStepSituationReports": "Send regular situation reports",
+    "@checklistStepSituationReports": {
+        "description": "IDSR response step: send situation reports"
+    },
+    "checklistStepRiskCommunication": "Communicate with the community during the outbreak",
+    "@checklistStepRiskCommunication": {
+        "description": "IDSR response step: risk communication"
+    },
+    "checklistStepDocumentResponse": "Document the response",
+    "@checklistStepDocumentResponse": {
+        "description": "IDSR response step: document the response"
     },
     "alertReviewDoctorsNotified": "Doctors notified",
     "@alertReviewDoctorsNotified": {

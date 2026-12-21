@@ -52,11 +52,7 @@ class ShellTabPage extends StatelessWidget {
     );
     final refresh = onRefresh;
     if (refresh != null) {
-      scroll = RefreshIndicator.adaptive(
-        color: Theme.of(context).colorScheme.primary,
-        onRefresh: refresh,
-        child: scroll,
-      );
+      scroll = TabibuRefresh(onRefresh: refresh, child: scroll);
     }
     final content = SafeArea(bottom: false, child: scroll);
     final action = floatingAction;

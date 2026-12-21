@@ -73,8 +73,10 @@ bridge lives in `functions/` and the Forge app in `forge/`, never under `lib/`.
 - **Every inbound call is verified.** A web trigger checks the HMAC over timestamp and body
   within its window and treats the event id as an idempotency key; the Firebase endpoint verifies
   the Forge Invocation Token. Pairing records have no client access in the rules.
-- **No Atlassian secret in the repository.** Pairing secrets live in Forge encrypted variables
-  or storage and in Firebase Secret Manager.
+- **No Atlassian secret in the repository.** Each site's pairing secret lives in Forge's
+  encrypted secret storage and, on the Firebase side, in `atlassianInstallations`, which the
+  rules deny to every client (RT-204). The reference key is the `ATLASSIAN_REF_KEY` secret in
+  Secret Manager.
 
 ## Architecture boundaries
 

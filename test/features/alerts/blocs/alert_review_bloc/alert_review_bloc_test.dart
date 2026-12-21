@@ -36,14 +36,18 @@ const _text = {
   ),
 };
 
-AlertModel _alert(String uid, {int draft = 3, int evidence = 7}) =>
-    AlertModel.empty().copyWith(
-      uid: uid,
-      status: AlertStatus.draft.value,
-      draftRevision: draft,
-      evidenceRevision: evidence,
-      machineText: _text,
-    );
+AlertModel _alert(
+  String uid, {
+  int draft = 3,
+  int evidence = 7,
+  String status = 'Draft',
+}) => AlertModel.empty().copyWith(
+  uid: uid,
+  status: status,
+  draftRevision: draft,
+  evidenceRevision: evidence,
+  machineText: _text,
+);
 
 void main() {
   late _MockAlerts alerts;
@@ -76,6 +80,7 @@ void main() {
 
   setUp(() {
     alerts = _MockAlerts();
+    when(() => alerts.fetchRecentlyDecided()).thenAnswer((_) async => const []);
     internet = _MockInternet();
     analytics = _MockAnalytics();
     when(() => internet.check()).thenAnswer((_) async => true);
@@ -91,6 +96,43 @@ void main() {
       setUp: () => when(
         () => alerts.fetchAwaitingDecision(),
       ).thenAnswer((_) async => [_alert('a1')]),
+      build: build,
+      act: (bloc) => bloc.add(const AlertQueueRequested()),
+      expect: () => [
+        const AlertReviewLoadInProgress(),
+        AlertReviewLoadSuccess(queue: [_alert('a1')]),
+      ],
+    );
+
+    blocTest<AlertReviewBloc, AlertReviewState>(
+      'the queue load fills recent',
+      setUp: () {
+        when(
+          () => alerts.fetchAwaitingDecision(),
+        ).thenAnswer((_) async => [_alert('a1')]);
+        when(
+          () => alerts.fetchRecentlyDecided(),
+        ).thenAnswer((_) async => [_alert('a2', status: 'Approved')]);
+      },
+      build: build,
+      act: (bloc) => bloc.add(const AlertQueueRequested()),
+      expect: () => [
+        const AlertReviewLoadInProgress(),
+        AlertReviewLoadSuccess(
+          queue: [_alert('a1')],
+          recent: [_alert('a2', status: 'Approved')],
+        ),
+      ],
+    );
+
+    blocTest<AlertReviewBloc, AlertReviewState>(
+      'a failing recent read still gives the queue, with an empty recent',
+      setUp: () {
+        when(
+          () => alerts.fetchAwaitingDecision(),
+        ).thenAnswer((_) async => [_alert('a1')]);
+        when(() => alerts.fetchRecentlyDecided()).thenThrow(AppError.unknown);
+      },
       build: build,
       act: (bloc) => bloc.add(const AlertQueueRequested()),
       expect: () => [
@@ -123,6 +165,34 @@ void main() {
         const AlertReviewLoadInProgress(),
         const AlertReviewLoadFailure(error: AppError.dataNotFound),
       ],
+    );
+
+    blocTest<AlertReviewBloc, AlertReviewState>(
+      'an approval heads recent at once; a rejection does not',
+      setUp: () {
+        stubApprove();
+        when(
+          () => alerts.fetchAlert('a1'),
+        ).thenAnswer((_) async => _alert('a1', status: 'Approved'));
+        when(
+          () => alerts.fetchAlert('a2'),
+        ).thenAnswer((_) async => _alert('a2', status: 'Rejected'));
+      },
+      build: build,
+      seed: () => AlertReviewLoadSuccess(
+        queue: [_alert('a1'), _alert('a2')],
+        recent: [_alert('a0', status: 'Delivered')],
+        current: _alert('a1'),
+      ),
+      act: (bloc) async {
+        bloc.add(const AlertApproveRequested(alertUid: 'a1'));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const AlertReviewOpened(alertUid: 'a2'));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const AlertRejectRequested(alertUid: 'a2', reason: 'r'));
+      },
+      verify: (bloc) =>
+          expect(bloc.state.recent.map((a) => a.uid), ['a1', 'a0']),
     );
 
     blocTest<AlertReviewBloc, AlertReviewState>(
@@ -356,6 +426,12 @@ void main() {
         AlertDecisionSuccess(
           decision: ApprovalDecision.approve,
           queue: [_alert('a2')],
+          recent: [
+            _alert('a1').copyWith(
+              status: AlertStatus.approved.value,
+              decision: ApprovalDecision.approve.value,
+            ),
+          ],
           current: _alert('a1').copyWith(
             status: AlertStatus.approved.value,
             decision: ApprovalDecision.approve.value,

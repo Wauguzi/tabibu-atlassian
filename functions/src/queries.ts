@@ -418,6 +418,14 @@ export const queryRegistry: QueryEntry[] = [
     filters: [],
     orderBy: [{ field: 'decidedAt', direction: 'asc' }],
   },
+  // atlassianRemote: the fifty most recently decided alerts, for signal matching.
+  {
+    id: 'alerts.byDecidedAtDesc',
+    collection: 'alerts',
+    scope: 'collection',
+    filters: [],
+    orderBy: [{ field: 'decidedAt', direction: 'desc' }],
+  },
   // aggregateModelSignals: expiries carry no decidedAt, so the day's Expired alerts are
   // found by last update and narrowed by status in code.
   {
@@ -426,6 +434,22 @@ export const queryRegistry: QueryEntry[] = [
     scope: 'collection',
     filters: [],
     orderBy: [{ field: 'lastUpdatedAt', direction: 'asc' }],
+  },
+  // Atlassian publisher: the sites paired to receive events.
+  {
+    id: 'atlassianInstallations.active',
+    collection: 'atlassianInstallations',
+    scope: 'collection',
+    filters: [{ field: 'active', op: '==' }],
+    orderBy: [],
+  },
+  // atlassianRemote: the paired site a Forge call comes from.
+  {
+    id: 'atlassianInstallations.byCloudId',
+    collection: 'atlassianInstallations',
+    scope: 'collection',
+    filters: [{ field: 'cloudId', op: '==' }],
+    orderBy: [],
   },
   // Client deltas (matrix 15): pinned here so the index coverage test keeps the
   // composite indexes the app needs. Cloud Functions do not call these.

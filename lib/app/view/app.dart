@@ -128,11 +128,14 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     for (final row in _inboxAlerts.arrivals(state.items)) {
       final template = NotificationTemplate.fromValue(row.templateKey);
       // The template's own words in the reader's language; the server's copy
-      // for a row the app does not know.
+      // for a row the app does not know, or whose args carry ids without the
+      // names.
       final title = template == NotificationTemplate.unknown
           ? row.title
           : template.title(l10n, row.templateArgs);
-      final message = template == NotificationTemplate.unknown
+      final message =
+          template == NotificationTemplate.unknown ||
+              template.keepsServerCopy(row.templateArgs)
           ? row.message
           : template.body(l10n, row.templateArgs);
       unawaited(
