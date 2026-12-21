@@ -8,6 +8,7 @@ import {
   alertRetracted,
   caseStageChanged,
   checked,
+  EventRefused,
   pathsOf,
   PAYLOAD_PATHS,
   prereadCompared,
@@ -65,7 +66,7 @@ const caseDoc = {
   sampleNotes: SECRETS.sampleNotes,
   pathologistUid: SECRETS.pathologistUid,
   pathologistName: 'Dr. Wanjiru Kamau',
-  priority: 'High',
+  priority: 'Urgent',
   tests: [{ labTestId: HISTOLOGY, name: 'Name written on the order', priceKes: 9000 }],
   currentStage: 'PathologistAccepted',
   stageEnteredAt: '2026-12-10T09:00:00.000Z',
@@ -131,6 +132,7 @@ describe('atlassian-events', () => {
 
   it('refuses a field outside the allowlist, at the top and in the payload', () => {
     const [stage] = allEvents();
+    assert.throws(() => checked({ ...stage, patientName: 'x' } as unknown as Envelope), EventRefused);
     assert.throws(() => checked({ ...stage, patientName: 'x' } as unknown as Envelope), /allowlist: patientName/);
     assert.throws(
       () => checked({ ...stage, payload: { ...stage.payload, notes: 'x' } }),
@@ -228,6 +230,24 @@ describe('atlassian-events', () => {
       { stage: 'PathologistAccepted', at: '2026-12-10T09:00:00.000Z' },
     ]);
     assert.deepEqual(stage.payload.pathologist, { displayName: 'Dr. Wanjiru Kamau', role: 'Pathologist' });
+  });
+
+  it('carries Urgent cases as Urgent, and Priority and Routine as Routine', () => {
+    for (const [priority, expected] of [
+      ['Urgent', 'Urgent'],
+      ['Priority', 'Routine'],
+      ['Routine', 'Routine'],
+    ] as const) {
+      const stage = caseStageChanged({
+        key: KEY,
+        caseUid: 'c',
+        doc: { ...caseDoc, priority },
+        log: caseLog,
+        synthetic: true,
+      });
+      assert.ok(stage);
+      assert.equal(stage.payload.priority, expected, `${priority} -> ${expected}`);
+    }
   });
 
   it('keeps its due date when the history runs past the twenty kept', () => {

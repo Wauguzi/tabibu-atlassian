@@ -11,6 +11,11 @@ import { labTestById } from './lab-tests';
 
 export const EVENT_VERSION = 1;
 
+/** A deliberate refusal to build an event; retrying the same event will not help. */
+export class EventRefused extends Error {
+  name = 'EventRefused';
+}
+
 export type CaseStage =
   | 'PathologistRequested'
   | 'PathologistRejected'
@@ -76,7 +81,7 @@ export interface Envelope {
 
 /** A keyed, domain-separated reference: the same id gives a different ref per kind. */
 export function refOf(key: string, kind: 'case' | 'alert' | 'fac', id: string): string {
-  if (key === '') throw new Error('ATLASSIAN_REF_KEY is not set');
+  if (key === '') throw new EventRefused('ATLASSIAN_REF_KEY is not set');
   return `${kind}_${createHmac('sha256', key).update(`${kind}:${id}`).digest('hex').slice(0, 16)}`;
 }
 
@@ -138,7 +143,7 @@ export function caseStageChanged(input: CaseStageInput): Envelope | null {
     payload: {
       caseRef: refOf(key, 'case', caseUid),
       test: { id: test.labTestId, name: test.name, type: test.testTypeName },
-      priority: doc.priority === 'High' ? 'Urgent' : 'Routine',
+      priority: doc.priority === 'Urgent' ? 'Urgent' : 'Routine',
       stage,
       stageAt,
       history,
@@ -161,7 +166,7 @@ export interface PrereadComparedInput {
 
 export function prereadCompared(input: PrereadComparedInput): Envelope {
   const signedAt = isoOrNull(input.signedAt);
-  if (signedAt === null) throw new Error('signedAt is not a date');
+  if (signedAt === null) throw new EventRefused('signedAt is not a date');
   return checked({
     v: EVENT_VERSION,
     eventId: eventIdOf(input.key, 'case.prereadCompared', input.caseUid, signedAt),
@@ -198,7 +203,7 @@ const segment = (v: unknown): string => {
 export function alertApproved(input: AlertApprovedInput): Envelope {
   const { key, alertUid, publicAlert, brief } = input;
   const issuedAt = isoOrNull(publicAlert.issuedAt);
-  if (issuedAt === null) throw new Error('issuedAt is not a date');
+  if (issuedAt === null) throw new EventRefused('issuedAt is not a date');
   const countyId = Number(publicAlert.countyId);
   const sources = Array.isArray(brief.sources) ? brief.sources : [];
   return checked({
@@ -242,7 +247,7 @@ function alertEvent(
   idPart: string,
 ): Envelope {
   const at = isoOrNull(input.at);
-  if (at === null) throw new Error('at is not a date');
+  if (at === null) throw new EventRefused('at is not a date');
   return checked({
     v: EVENT_VERSION,
     eventId: eventIdOf(input.key, type, input.alertUid, idPart),
@@ -332,7 +337,7 @@ export function checked(event: Envelope): Envelope {
   const extraTop = top.filter((k) => !ENVELOPE_PATHS.includes(k));
   const extraPayload = pathsOf(event.payload).filter((p) => !allowedPayload.has(p));
   if (extraTop.length > 0 || extraPayload.length > 0 || allowedPayload.size === 0) {
-    throw new Error(`Field outside the Atlassian allowlist: ${[...extraTop, ...extraPayload].join(', ')}`);
+    throw new EventRefused(`Field outside the Atlassian allowlist: ${[...extraTop, ...extraPayload].join(', ')}`);
   }
   return event;
 }

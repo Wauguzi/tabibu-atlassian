@@ -10,6 +10,7 @@ import {
   alertApproved,
   alertDelivered,
   caseStageChanged,
+  EventRefused,
   prereadCompared,
   type Envelope,
 } from './atlassian-events';
@@ -78,9 +79,10 @@ const MAX_EVENT_AGE_MS = 6 * 60 * 60 * 1000;
 
 /**
  * Runs one publish behind the trigger guards: an event older than six
- * hours is dropped, and a failure that is not worth retrying (a builder
- * throw, such as the allowlist refusing a field) is logged by name and
- * swallowed. A RetryableDelivery still throws, so the trigger retries it.
+ * hours is dropped, and a builder's refusal (`EventRefused`, such as the
+ * allowlist refusing a field) is logged by name and swallowed. Everything
+ * else throws, so the trigger retries it: `run()` also covers Firestore
+ * reads, and a temporary database failure must not drop the event.
  */
 export async function runPublish(
   deps: PublishDeps,
@@ -96,8 +98,8 @@ export async function runPublish(
   try {
     await run();
   } catch (error) {
-    if (error instanceof RetryableDelivery) throw error;
-    deps.log(`atlassian ${type} failed: ${error instanceof Error ? error.name : 'unknown'}`);
+    if (!(error instanceof EventRefused)) throw error;
+    deps.log(`atlassian ${type} failed: ${error.name}`);
   }
 }
 

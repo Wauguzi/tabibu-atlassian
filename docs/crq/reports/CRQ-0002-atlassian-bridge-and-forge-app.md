@@ -251,6 +251,12 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   creates carry Summary only, so on that site, as on the dev site's early requests, a request
   filed under the desk's own type. The README's steps, the architecture note and US-ATL-12 now
   say so.
+- **An urgent case reaches Jira as urgent, and a database blip is retried.** The serializer
+  checked for a `High` priority that no case can hold, so an urgent case reached the lab as
+  routine. It now reads `Urgent`; the event still carries only `Urgent` or `Routine`. A
+  publish now swallows only a deliberate refusal (`EventRefused`, such as the allowlist
+  refusing a field); a failed Firestore read throws, so the trigger retries it within the
+  six-hour window instead of dropping the event.
 
 ## 2. Business justification
 

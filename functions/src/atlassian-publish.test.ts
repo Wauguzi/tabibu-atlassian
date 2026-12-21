@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 
+import { EventRefused } from './atlassian-events';
 import { emulatorDeps, resetEmulators } from './emulator.test-support';
 import {
   INSTALLATIONS,
@@ -45,7 +46,7 @@ const caseAfter = (stage: string, seq: number) => ({
   clinicalNotes: 'lump',
   doctorFacilityName: 'Mbagathi District Hospital',
   pathologistName: 'Dr. Wanjiru Kamau',
-  priority: 'Normal',
+  priority: 'Routine',
   tests: [{ labTestId: HISTOLOGY }],
   currentStage: stage,
   stageEnteredAt: '2026-12-18T11:00:00.000Z',
@@ -148,12 +149,33 @@ describe('atlassian-publish', () => {
     assert.deepEqual(logs, ['atlassian case dropped: age 420m']);
   });
 
-  it('swallows a builder throw so the trigger does not retry it', async () => {
+  it('swallows an EventRefused so the trigger does not retry it, logging its name only', async () => {
     const { deps, logs } = publishDeps();
     await runPublish(deps, NOW.toISOString(), 'case', async () => {
-      throw new Error('field outside the allowlist: clinicalNotes');
+      throw new EventRefused('field outside the allowlist: clinicalNotes');
     });
-    assert.deepEqual(logs, ['atlassian case failed: Error']);
+    assert.deepEqual(logs, ['atlassian case failed: EventRefused']);
+  });
+
+  it('rethrows a plain failure so the trigger retries it', async () => {
+    const { deps, logs } = publishDeps();
+    await assert.rejects(
+      runPublish(deps, NOW.toISOString(), 'case', async () => {
+        throw new Error('firestore unavailable');
+      }),
+      /firestore unavailable/,
+    );
+    assert.deepEqual(logs, []);
+  });
+
+  it('resolves an event older than six hours without running', async () => {
+    const { deps } = publishDeps();
+    let ran = false;
+    const old = new Date(NOW.getTime() - 7 * 3_600_000).toISOString();
+    await runPublish(deps, old, 'case', async () => {
+      ran = true;
+    });
+    assert.equal(ran, false);
   });
 
   it('still throws a retryable delivery through the guard', async () => {
