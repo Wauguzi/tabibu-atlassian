@@ -16,7 +16,7 @@ dependencies:
   collection: ^1.19.1
   cupertino_ui: ^1.1.7
   device_info_plus: ^13.3.0
-  equatable: ^2.1.0
+  equatable: ^3.0.0
   fast_contacts: ^6.0.0
   file_picker: ^13.3.3
   firebase_ai: ^4.0.0
