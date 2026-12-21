@@ -242,6 +242,11 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   `websocket-driver` and others) sit inside the Forge CLI's own shrinkwrap, which npm overrides
   cannot reach, and 16.2.0 is the newest CLI. None of them reaches the deployed app, and
   `make forge-check` now fails if an advisory ever reaches its runtime dependencies.
+- **Set up creates the desk on a new site.** On a site made for judging, Jira answered that the
+  IT service management template does not exist, and the two other templates Set up tried are
+  retired, so Set up stopped at Tabibu Patient Services. It now falls back to the general service
+  project templates, which a console check on that site accepted, and its last error names the
+  project rather than the template.
 
 ## 2. Business justification
 
@@ -308,7 +313,7 @@ functions.
 |---|---|
 | `make functions-test` | Pass — lint, build and 758 emulator tests |
 | `make rules-test` | Pass — 253 (RT-1..RT-206 and the matrix) |
-| `make forge-check` | Pass — `npm audit` of the runtime dependencies (0), typecheck, lint, 199 tests, `forge lint` |
+| `make forge-check` | Pass — `npm audit` of the runtime dependencies (0), typecheck, lint, 200 tests, `forge lint` |
 | `make release-check` | Pass — 36, the index count among them |
 | Forge security review | Pass — no confirmed finding on 19 December (FSRT 0; OpenGrep 5 leads, all false positives on triage: the web trigger's HMAC sits in a helper, a queue consumer, local or handle-only module state, and a JQL built from stored config and a 0–14 integer). `prosemirror-view` below 1.42.3, through Forge's UI Kit packages (GHSA-c8x8-7fp4-3x9w, an editor paste XSS; this app has no editor), is pinned to 1.42.3 with an npm override; `npm audit` on the production dependencies then reports 0 |
 | `make test` | Pass — 4,033 |

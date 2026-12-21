@@ -7,9 +7,9 @@ const LEAD = 'lead-123';
 const CORE_TEMPLATE = 'com.atlassian.jira-core-project-templates:jira-core-simplified-task-tracking';
 const PROJECT_TEMPLATE = 'com.atlassian.jira-core-project-templates:jira-core-simplified-project-management';
 const SERVICE_TEMPLATES = [
-  'com.atlassian.servicedesk:simplified-general-service-desk-it',
   'com.atlassian.servicedesk:simplified-it-service-management',
-  'com.atlassian.servicedesk:simplified-general-service-desk',
+  'com.atlassian.servicedesk:company-managed-general-service-project',
+  'com.atlassian.servicedesk:team-managed-general-service-project',
 ];
 
 interface RecordedCall {
@@ -286,6 +286,26 @@ describe('setUp', () => {
       .filter((body) => body['key'] === 'TSVC')
       .map((body) => body['projectTemplateKey']);
     assert.deepEqual(serviceTemplates, [SERVICE_TEMPLATES[0], SERVICE_TEMPLATES[1]]);
+  });
+
+  it('names the project when Jira refuses every service-desk template', async () => {
+    const fake = new FakeJira();
+    for (const template of SERVICE_TEMPLATES) {
+      fake.failTemplateStatuses.set(template, 400);
+    }
+    await assert.rejects(
+      async () => {
+        await setUp(fake, LEAD);
+      },
+      {
+        message:
+          'Jira accepted no project template for TSVC; check that Tabibu Patient Services can be created on this site',
+      },
+    );
+    const serviceTemplates = createBodies(fake)
+      .filter((body) => body['key'] === 'TSVC')
+      .map((body) => body['projectTemplateKey']);
+    assert.deepEqual(serviceTemplates, SERVICE_TEMPLATES);
   });
 
   it('throws at once on a 403 project create', async () => {

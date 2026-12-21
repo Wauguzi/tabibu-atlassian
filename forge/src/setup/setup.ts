@@ -42,10 +42,11 @@ const PROJECTS: readonly ProjectSpec[] = [
     key: 'TSVC',
     name: 'Tabibu Patient Services',
     projectTypeKey: 'service_desk',
+    // A new site can lack the IT template; the general service project is on every site with Jira Service Management.
     templates: [
-      'com.atlassian.servicedesk:simplified-general-service-desk-it',
       'com.atlassian.servicedesk:simplified-it-service-management',
-      'com.atlassian.servicedesk:simplified-general-service-desk',
+      'com.atlassian.servicedesk:company-managed-general-service-project',
+      'com.atlassian.servicedesk:team-managed-general-service-project',
     ],
   },
 ];
@@ -99,7 +100,7 @@ async function ensureProject(
     created.push(spec.key);
     return;
   }
-  throw new Error(`no template accepted for ${spec.key}`);
+  throw new Error(`Jira accepted no project template for ${spec.key}; check that ${spec.name} can be created on this site`);
 }
 
 interface IssueTypeInfo {
