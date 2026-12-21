@@ -76,7 +76,9 @@ repository root: it lints, tests and runs the Forge linter over `forge/`.
 ### Try it on your own site
 
 You need a site with Jira, Jira Service Management, Confluence and Rovo, as a site or Jira
-administrator. Everything below is synthetic; no Firebase account is needed.
+administrator. Rovo comes with a Forge demo site and with Atlassian's paid plans; on a free-plan
+site the three agents do not appear, and everything else works. Everything below is synthetic;
+no Firebase account is needed.
 
 1. Install the app, then open Jira > Settings > Apps > Tabibu and click **Set up Tabibu**.
    Expect "Ready. Created: TLAB, TOUT, TSVC.", and four request types on the desk.
