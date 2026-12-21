@@ -247,6 +247,10 @@ clinical record stays in Firebase; Atlassian mirrors stages and never changes th
   retired, so Set up stopped at Tabibu Patient Services. It now falls back to the general service
   project templates, which a console check on that site accepted, and its last error names the
   project rather than the template.
+- **A request files under its own type once its form has Description.** The forms Set up
+  creates carry Summary only, so on that site, as on the dev site's early requests, a request
+  filed under the desk's own type. The README's steps, the architecture note and US-ATL-12 now
+  say so.
 
 ## 2. Business justification
 

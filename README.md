@@ -81,7 +81,10 @@ site the three agents do not appear, and everything else works. Everything below
 no Firebase account is needed.
 
 1. Install the app, then open Jira > Settings > Apps > Tabibu and click **Set up Tabibu**.
-   Expect "Ready. Created: TLAB, TOUT, TSVC.", and four request types on the desk.
+   Expect "Ready. Created: TLAB, TOUT, TSVC.", and four request types on the desk. Their forms
+   start with Summary only, so a request files under the desk's own type, with its type in the
+   summary. To file each under its own type, add Description to each of the four forms
+   (Tabibu Patient Services > Space settings > Request types).
 2. Click **Start the demo county**. Expect about three minutes of synthetic cases, one
    outbreak alert and two patient requests, arriving through the same checks as live events.
 3. Open the incident in Tabibu Outbreaks: eleven IDSR steps sit under it as sub-tasks. Move

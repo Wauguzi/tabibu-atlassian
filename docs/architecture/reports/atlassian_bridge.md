@@ -127,9 +127,10 @@ Set up creates three spaces on the site, in this order. `TLAB`, Tabibu Lab, is a
 business project for the lab queue, created from the simplified project management
 template and falling back to task tracking. `TOUT`, Tabibu Outbreaks, is a business
 project for county outbreak response from the task-tracking template. `TSVC`,
-Tabibu Patient Services, is a service desk from a simplified service desk
-template, and Set up ensures its four request types by exact name: Result is late,
-Cannot book, Feedback and Account help. Set up is idempotent: projects, request
+Tabibu Patient Services, is a service desk from the IT service management template,
+or the general service project template on a site that lacks it, and Set up ensures
+its four request types by exact name: Result is late, Cannot book, Feedback and
+Account help. Set up is idempotent: projects, request
 types and stored configuration are found and reused, so a second run makes no create
 call. If a request type cannot be created, Set up falls back to the desk's existing
 types and still succeeds, so a site with restricted permissions is never left

@@ -23,7 +23,8 @@ The bridge from Tabibu into Jira, Jira Service Management and Confluence, run li
   result that disagreed with a low-confidence pre-read opens a linked QA review;
 - **the outbreak response:** an approved alert becomes an incident with the IDSR response checklist,
   a tick on a step writes back to Tabibu, and the approver reads the progress in the app;
-- **the patient services desk:** a request is filed under its own request type;
+- **the patient services desk:** a request is filed under its own request type once that type's
+  form has Description;
 - **the three Rovo agents:** the Outbreak coordinator, the Lab QA analyst and Patient services
   triage, each writing a draft or an internal comment only;
 - **the boundary:** nothing that names a patient, and no clinical text, reaches Atlassian.
@@ -89,7 +90,9 @@ alert names the disease and the county.
 ### The patient services desk
 
 **US-ATL-12 — A request is filed under its type.** A patient request arrives under its own request
-type, for example "Result is late", with the templated text and no name.
+type, for example "Result is late", with the templated text and no name, once Description is on
+that type's form. The forms Set up creates carry Summary only, so until an admin adds it, the
+request is filed under the desk's own type with its type in the summary.
 
 ### The Rovo agents
 
@@ -126,7 +129,7 @@ reference, a test or disease, a county and times; no name, contact, clinical not
 | US-ATL-09 | A tick goes back to Tabibu | ✅ | TOUT-62 ticked, then unticked: `done` true then false, one then none of eleven |
 | US-ATL-10 | The approver sees the progress | ✅ | The Alert sent screen shows the steps done out of eleven, and moves when a step is ticked in Jira |
 | US-ATL-11 | The delivered alert names its disease | ✅ | The delivered alert reads its disease by name |
-| US-ATL-12 | A request is filed under its type | ✅ | Each of the four types files its own request, with Description on its form |
+| US-ATL-12 | A request is filed under its type | ✅ | Each of the four types files its own request, with Description on its form. On a new site (21 December) the forms carry Summary only, and TSVC-1 "Cannot book" filed under the desk's own type, as designed |
 | US-ROVO-01 | Situation report draft | ✅ | Checked against its incident |
 | US-ROVO-02 | QA review draft | ✅ | 10 compared, 8 agreed; to regenerate with the seven-day window |
 | US-ROVO-03 | Triage internal comment | ✅ | TSVC-10, an internal note starting with the AI suggestion line |
